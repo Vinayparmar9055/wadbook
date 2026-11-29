@@ -1496,6 +1496,8 @@ function showSettings(skipPush=false){
     ${prow("tul","🌿 તુલસી ક્યારો")}
   </div>
 
+  ${window.cloudCardHtml?cloudCardHtml():""}
+
   <h3 class="fh">💾 ડેટા બેકઅપ</h3>
   <div class="st-card">
     <div class="st-row"><span>છેલ્લું બેકઅપ</span><b>${lastBackupText()}</b></div>
