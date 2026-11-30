@@ -25,7 +25,7 @@
     return { items: items, cur: cur, metaJson: mj };
   }
   function isLinked() { return !!(user && lget(UK) === user.uid); }
-  function autoOn() { return isLinked() && lget(AK) !== "off"; }
+  function autoOn() { return isLinked(); }
 
   function clean(o) { return JSON.parse(JSON.stringify(o)); }
   function refreshSettings() {
@@ -51,9 +51,25 @@
   };
 
   window.cloudLogout = async function () {
-    if (!confirm("લોગઆઉટ કરવું છે? ફોનનો ડેટા એમ જ રહેશે.")) return;
+    if (!confirm("બીજી Gmail થી લોગિન કરવા માટે લોગઆઉટ કરવું છે?\n\nઆ ફોનમાંથી ડેટા ભૂંસાશે. તમારો ડેટા ઓનલાઈન સુરક્ષિત રહેશે અને ફરી લોગિન કરતા પાછો આવશે.")) return;
+    if (!isLinked()) {
+      alert("તમારો ડેટા હજુ ઓનલાઈન સેવ થયો નથી. પહેલા “ઓનલાઈન સેવ કરો” દબાવો, પછી લોગઆઉટ કરો.");
+      return;
+    }
+    toast("⏳ ડેટા ઓનલાઈન સેવ થઈ રહ્યો છે...");
+    clearTimeout(timer);
+    while (busy) { await new Promise(function (r) { setTimeout(r, 300); }); }
+    var ok = await run();
+    if (!ok) {
+      alert("ડેટા ઓનલાઈન સેવ થઈ શક્યો નહીં, એટલે લોગઆઉટ કર્યું નથી. ઈન્ટરનેટ ચકાસીને ફરી પ્રયત્ન કરો.");
+      return;
+    }
+    window.__wbNoAuto = true;
     await auth.signOut();
-    toast("લોગઆઉટ થઈ ગયા");
+    [K, K + "-prev", HK, LS, UK, AK, "wadbook-last-backup"].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    location.reload();
   };
 
   window.cloudUpload = async function () {
@@ -174,9 +190,10 @@
   };
 
   async function run() {
-    if (!autoOn()) return;
-    if (busy) { pending = true; return; }
+    if (!autoOn()) return false;
+    if (busy) { pending = true; return false; }
     busy = true;
+    var okRun = true;
     try {
       var base = db.collection("users").doc(user.uid);
       var col = base.collection("people");
@@ -209,10 +226,12 @@
         if (window.__wbFirst && D.ps.length) { window.__wbFirst = false; toast("✓ તમારો ડેટા ઓનલાઈન સુરક્ષિત થઈ ગયો"); }
       }
     } catch (e) {
+      okRun = false;
       toast("☁️ ઓનલાઈન સેવ થયું નહીં, પછી ફરી પ્રયત્ન થશે");
     }
     busy = false;
     if (pending) { pending = false; window.cloudAutoSave(); }
+    return okRun;
   }
 
   window.cloudToggleAuto = function () {
@@ -240,13 +259,8 @@
     }
     return '<h3 class="fh">☁️ ઓનલાઈન ખાતું</h3><div class="st-card">' +
       '<div class="st-row"><span>લોગિન</span><b style="font-size:13px">' + esc(user.email || user.displayName || "") + '</b></div>' +
-      '<div class="st-row"><span>છેલ્લું ઓનલાઈન સેવ</span><b>' + lastTxt + '</b></div>' +
-      (isLinked()
-        ? '<div class="st-row" onclick="cloudToggleAuto()"><span>🔄 ઓટો-સેવ</span><em style="' + (autoOn() ? 'background:#dcfce7;color:#166534' : '') + '">' + (autoOn() ? 'ચાલુ ✓' : 'બંધ') + '</em></div>'
-        : '<div class="st-row"><span style="font-size:13px;color:#78716c">પહેલી વાર “ઓનલાઈન સેવ કરો” દબાવો, પછી ઓટો-સેવ ચાલુ થશે.</span></div>') +
-      '<div class="st-row" onclick="cloudUpload()"><span>⬆️ ઓનલાઈન સેવ કરો</span><em>›</em></div>' +
-      '<div class="st-row" onclick="cloudRestore()"><span>⬇️ ઓનલાઈનથી પાછું લાવો</span><em>›</em></div>' +
-      '<div class="st-row" onclick="cloudLogout()"><span>🚪 લોગઆઉટ</span><em>›</em></div>' +
+      (isLinked() ? '' : '<div class="st-row" onclick="cloudUpload()"><span>⬆️ ઓનલાઈન સેવ કરો</span><em>›</em></div>') +
+      '<div class="st-row" onclick="cloudLogout()"><span>🚪 બીજી Gmail થી લોગિન કરો</span><em>›</em></div>' +
       '</div>';
   };
 })();
