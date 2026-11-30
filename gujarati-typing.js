@@ -1,13 +1,17 @@
 /**
- * Wadbook Smart Gujarati Typing Engine v3
- * Fix: CSS template-string (backtick) properly closed, popup CSS inside style,
- * auto lang="gu", autocapitalize off, Karshan -> કરશન
+ * Wadbook Smart Gujarati Typing Engine v4
+ * - Popup fakt pehli var j dekhay (pachhi kyarey nahi)
+ * - Shri/Shrimati vali patti kadhi nakhi
+ * - "Gujarati: chalu" nanu button kadhi nakhyu
+ * - lang="gu" mukvanu band (keyboard na GU-EN mode ne lidhe space-bar long-press nahoto chalto)
+ * - English ma lakho to Gujarati thay e typing engine barabar chalu
  */
 (function () {
   if (window.__wbGujaratiTypingLoaded) return;
   window.__wbGujaratiTypingLoaded = true;
 
-  let gujaratiEnabled = true;
+  const gujaratiEnabled = true;
+  const POPUP_KEY = 'wadbook-gu-popup-seen';
 
   const wordDictionary = {
     'wadbook': 'Wadbook',
@@ -273,65 +277,17 @@
     }
   }, true);
 
-  function createFloatingUI() {
+  // ---------- Pehli var no popup (fakt ek j var) ----------
+  function popupAlreadySeen() {
+    try { return localStorage.getItem(POPUP_KEY) === '1'; } catch (e) { return false; }
+  }
+  function markPopupSeen() {
+    try { localStorage.setItem(POPUP_KEY, '1'); } catch (e) {}
+  }
+
+  function createPopupUI() {
     const style = document.createElement('style');
     style.textContent = `
-      #wbGuBar {
-        position: fixed;
-        bottom: 66px;
-        right: 12px;
-        z-index: 9999;
-        display: none;
-        align-items: center;
-        gap: 5px;
-        background: #2b1d14;
-        color: #fff;
-        padding: 6px 12px;
-        border-radius: 22px;
-        border: 1.5px solid #d4a347;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.28);
-        font-family: 'Noto Sans Gujarati', sans-serif;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-        user-select: none;
-      }
-      #wbGuBar.off {
-        background: #4a4a4a;
-        border-color: #bbb;
-      }
-      #wbGuQuickStrip {
-        position: fixed;
-        left: 6px;
-        right: 6px;
-        bottom: 104px;
-        z-index: 9998;
-        background: #fffaf0;
-        border: 1.5px solid #c9963b;
-        border-radius: 12px;
-        padding: 5px 8px;
-        display: none;
-        gap: 6px;
-        overflow-x: auto;
-        box-shadow: 0 4px 14px rgba(0,0,0,0.22);
-        scrollbar-width: none;
-      }
-      #wbGuQuickStrip::-webkit-scrollbar { display: none; }
-      .wb-q-key {
-        background: #fff;
-        border: 1px solid #d4b98a;
-        color: #5c190d;
-        border-radius: 8px;
-        padding: 5px 10px;
-        font-size: 13px;
-        font-weight: 700;
-        white-space: nowrap;
-        cursor: pointer;
-      }
-      .wb-q-key:active {
-        background: #5c190d;
-        color: #fff;
-      }
       #wbGuPopupOverlay {
         position: fixed;
         inset: 0;
@@ -393,20 +349,6 @@
     `;
     document.head.appendChild(style);
 
-    const pill = document.createElement('div');
-    pill.id = 'wbGuBar';
-    pill.innerHTML = '<span>🇮🇳 ગુજરાતી: <b>ચાલુ</b></span>';
-    pill.onmousedown = pill.ontouchstart = function (e) {
-      e.preventDefault();
-    };
-    document.body.appendChild(pill);
-
-    const strip = document.createElement('div');
-    strip.id = 'wbGuQuickStrip';
-    const quickItems = ['શ્રી', 'શ્રીમતી', 'ભાઈ', 'બેન', 'પ્રજાપતિ', 'બનાસકાંઠા', 'ટડાવા', 'ભાવનગર', 'ા', 'િ', 'ી', 'ુ', 'ૂ', 'ે', 'ૈ', 'ો', 'ૌ', 'ં', '્'];
-    strip.innerHTML = quickItems.map(k => `<button type="button" class="wb-q-key" data-k="${k}">${k}</button>`).join('');
-    document.body.appendChild(strip);
-
     const popupOverlay = document.createElement('div');
     popupOverlay.id = 'wbGuPopupOverlay';
     popupOverlay.innerHTML = `
@@ -420,21 +362,9 @@
     `;
     document.body.appendChild(popupOverlay);
 
-    let activeField = null;
-    let popupShownThisSession = false;
-
-    pill.onclick = function () {
-      gujaratiEnabled = !gujaratiEnabled;
-      pill.classList.toggle('off', !gujaratiEnabled);
-      pill.innerHTML = gujaratiEnabled
-        ? '<span>🇮🇳 ગુજરાતી: <b>ચાલુ</b></span>'
-        : '<span>🔤 English: <b>ON</b></span>';
-      strip.style.display = (gujaratiEnabled && activeField) ? 'flex' : 'none';
-    };
-
-    function maybeShowGujaratiPopup(targetInput) {
-      if (popupShownThisSession) return;
-      popupShownThisSession = true;
+    function showPopupOnce(targetInput) {
+      if (popupAlreadySeen()) return;
+      markPopupSeen(); // pehli var j: dekhadta j yaad rakhi lo
       popupOverlay.style.display = 'flex';
       document.getElementById('wbGuPopupOkBtn').onclick = function () {
         popupOverlay.style.display = 'none';
@@ -443,88 +373,19 @@
         }
       };
     }
-    window.__showWbGuPopup = function () { maybeShowGujaratiPopup(null); };
-
-    function syncViewportPosition() {
-      if (!window.visualViewport) return;
-      const vv = window.visualViewport;
-      const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      if (keyboardHeight > 80) {
-        pill.style.bottom = (keyboardHeight + 8) + 'px';
-        strip.style.bottom = (keyboardHeight + 44) + 'px';
-      } else {
-        pill.style.bottom = '66px';
-        strip.style.bottom = '104px';
-        if (!isEligibleInput(document.activeElement)) {
-          pill.style.display = 'none';
-          strip.style.display = 'none';
-        }
-      }
-    }
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncViewportPosition);
-      window.visualViewport.addEventListener('scroll', syncViewportPosition);
-    }
-
-    function insertQuickKey(btn) {
-      if (!btn || !activeField) return;
-      const ch = btn.dataset.k;
-      const start = activeField.selectionStart == null ? activeField.value.length : activeField.selectionStart;
-      const end = activeField.selectionEnd == null ? activeField.value.length : activeField.selectionEnd;
-      activeField.value = activeField.value.slice(0, start) + ch + activeField.value.slice(end);
-      activeField.setSelectionRange(start + ch.length, start + ch.length);
-      activeField.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-
-    strip.addEventListener('touchstart', function (e) {
-      const btn = e.target.closest('.wb-q-key');
-      if (!btn) return;
-      e.preventDefault();
-      insertQuickKey(btn);
-    }, { passive: false });
-
-    strip.addEventListener('mousedown', function (e) {
-      const btn = e.target.closest('.wb-q-key');
-      if (!btn) return;
-      e.preventDefault();
-      insertQuickKey(btn);
-    });
+    window.__showWbGuPopup = function () { showPopupOnce(null); };
 
     document.addEventListener('focusin', function (e) {
-      if (isEligibleInput(e.target)) {
-        activeField = e.target;
-        // Ask the phone keyboard to use Gujarati and not auto-capitalize
-        try {
-          e.target.setAttribute('lang', 'gu');
-          e.target.setAttribute('autocapitalize', 'off');
-          e.target.setAttribute('autocorrect', 'off');
-          e.target.setAttribute('spellcheck', 'false');
-        } catch (err) {}
-        maybeShowGujaratiPopup(e.target);
-        syncViewportPosition();
-        pill.style.display = 'flex';
-        strip.style.display = gujaratiEnabled ? 'flex' : 'none';
-      } else {
-        activeField = null;
-        pill.style.display = 'none';
-        strip.style.display = 'none';
-      }
-    });
-
-    document.addEventListener('focusout', function () {
-      setTimeout(function () {
-        if (!isEligibleInput(document.activeElement)) {
-          activeField = null;
-          pill.style.display = 'none';
-          strip.style.display = 'none';
-        }
-      }, 120);
+      if (!isEligibleInput(e.target)) return;
+      // keyboard ne Gujarati-English mode ma nathi dhakelvu: fakt capital-auto band
+      try { e.target.setAttribute('autocapitalize', 'off'); } catch (err) {}
+      showPopupOnce(e.target);
     });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', createFloatingUI);
+    document.addEventListener('DOMContentLoaded', createPopupUI);
   } else {
-    createFloatingUI();
+    createPopupUI();
   }
 })();
