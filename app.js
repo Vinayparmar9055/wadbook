@@ -1320,13 +1320,14 @@ function zoom(f,cx=vp.clientWidth/2,cy=vp.clientHeight/2){const z=Math.min(1.8,M
 function fit(){const w=vp.clientWidth,h=vp.clientHeight;T.z=Math.min(1,w/SW,h/SH)*.95;T.baseZ=T.z;T.x=(w-SW*T.z)/2;T.y=Math.max(66,(h-SH*T.z)/2);apply()}
 
 function toggleFull(){
+ hideZP();
  document.body.classList.toggle("fs-tree");
  setTimeout(fit,60);
  toast(document.body.classList.contains("fs-tree")?"⛶ ફુલ સ્ક્રીન ચાલુ (ફરી ડબલ-ટેપ કરો)":"⛶ નોર્મલ સ્ક્રીન");
 }
 
 const ptr=new Map();let last=0,lastTapTime=0;
-vp.onpointerdown=e=>{ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0};
+vp.onpointerdown=e=>{ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptr.size>1)hideZP()};
 vp.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
  if(ptr.size==1){T.x+=e.clientX-o[0];T.y+=e.clientY-o[1];moved+=Math.abs(e.clientX-o[0])+Math.abs(e.clientY-o[1]);apply()}
  else if(ptr.size==2){const a=[...ptr.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),r=vp.getBoundingClientRect();
@@ -1341,6 +1342,42 @@ vp.onpointerup=vp.onpointercancel=e=>{
  }
 };
 const tap=id=>{if(moved<8)show(id)};
+
+// --- Zoom panel: fakt nano arrow dekhay, arrow dabavo to khule ---
+const zp=$("#zl")?$("#zl").parentElement:null;
+let zpTimer=null,zpArrow=null;
+function hideZP(){
+ if(!zp)return;
+ clearTimeout(zpTimer);
+ zp.classList.add("zp-hide");
+ if(zpArrow)zpArrow.classList.remove("open");
+}
+function showZP(){
+ if(!zp)return;
+ zp.classList.remove("zp-hide");
+ if(zpArrow)zpArrow.classList.add("open");
+ clearTimeout(zpTimer);
+ zpTimer=setTimeout(hideZP,6000);
+}
+(function(){
+ if(!zp)return;
+ const css=document.createElement("style");
+ css.textContent=`
+  .zp-hide{transform:translateX(140%)!important;opacity:0!important;pointer-events:none!important}
+  #zpArrow{position:fixed;right:0;bottom:120px;z-index:60;width:26px;height:56px;border:0;
+   border-radius:14px 0 0 14px;background:rgba(30,40,34,.82);color:#f5b942;font-size:16px;font-weight:800;
+   display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  #zpArrow span{display:block;transition:transform .2s}
+  #zpArrow.open span{transform:rotate(180deg)}
+ `;
+ document.head.appendChild(css);
+ zpArrow=document.createElement("button");
+ zpArrow.id="zpArrow";zpArrow.type="button";zpArrow.innerHTML="<span>❮</span>";
+ zpArrow.onclick=()=>{zp.classList.contains("zp-hide")?showZP():hideZP()};
+ zp.parentElement.appendChild(zpArrow);
+ zp.addEventListener("click",()=>{clearTimeout(zpTimer);zpTimer=setTimeout(hideZP,6000)});
+ zp.classList.add("zp-hide");
+})();
 
 function tab(t,skipPush=false,targetId=null,side="auto"){
  document.body.classList.remove("fs-tree");
