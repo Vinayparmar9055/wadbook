@@ -1498,16 +1498,9 @@ function showSettings(skipPush=false){
 
   ${window.cloudCardHtml?cloudCardHtml():""}
 
-  <h3 class="fh">💾 ડેટા બેકઅપ</h3>
-  <div class="st-card">
-    <div class="st-row"><span>છેલ્લું બેકઅપ</span><b>${lastBackupText()}</b></div>
-    <div class="st-row" onclick="backupDownload()"><span>⬇️ બેકઅપ ફાઇલ સેવ કરો</span><em>›</em></div>
-    <div class="st-row" onclick="backupShare()"><span>📤 WhatsApp / Drive પર મોકલો</span><em>›</em></div>
-    <label class="file-lbl st-row"><span>♻️ બેકઅપમાંથી પાછું લાવો</span><em>›</em><input type="file" onchange="restoreFromFile(this)"></label>
-  </div>
   ${window.cloudLinked&&cloudLinked()
-    ?'<p style="font-size:12.5px;font-weight:700;color:#166534;margin:2px 4px 8px">✓ તમારો ડેટા ઓનલાઈન પણ આપોઆપ સુરક્ષિત થાય છે. બેકઅપ ફાઇલ વધારાની સુરક્ષા માટે છે.</p>'
-    :'<p style="font-size:12.5px;font-weight:700;color:#78716c;margin:2px 4px 8px">⚠️ તમારો ડેટા આ ફોનમાં જ સેવ છે. Google થી લોગિન કરો અથવા બેકઅપ લેતા રહો.</p>'}
+    ?''
+    :'<p style="font-size:12.5px;font-weight:700;color:#78716c;margin:2px 4px 8px">⚠️ તમારો ડેટા આ ફોનમાં જ સેવ છે. સુરક્ષા માટે Google થી લોગિન કરો.</p>'}
 
   <h3 class="fh">ℹ️ એપ વિશે</h3>
   <div class="st-card">
