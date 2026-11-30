@@ -32,7 +32,7 @@
     if (document.getElementById("setPage") && window.showSettings) showSettings(true);
   }
 
-  auth.onAuthStateChanged(function (u) { user = u; refreshSettings(); if (u) window.cloudAutoSave(); });
+  auth.onAuthStateChanged(function (u) { user = u; refreshAll(); if (u) { autoLink(); window.cloudAutoSave(); } });
   auth.getRedirectResult().catch(function () {});
 
   window.cloudLogin = async function () {
@@ -59,6 +59,10 @@
   window.cloudUpload = async function () {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
     if (!confirm("તમારો બધો ડેટા (" + gu(D.ps.length) + " સભ્યો) ઓનલાઈન સેવ કરવો છે?")) return;
+    return doUpload();
+  };
+
+  async function doUpload() {
     toast("⏳ સેવ થઈ રહ્યું છે...");
     try {
       var base = db.collection("users").doc(user.uid);
@@ -88,7 +92,20 @@
     } catch (e) {
       alert("સેવ થઈ શક્યું નહીં: " + ((e && e.code) || e));
     }
-  };
+  }
+
+  async function applyOnline(ps, mm) {
+    try { localStorage.setItem(K + "-prev", JSON.stringify(D)); } catch (e) {}
+    var nd = Object.assign({}, mm && mm.exists ? mm.data() : {}, { ps: ps });
+    delete nd.count; delete nd.savedAt;
+    D = nd;
+    window.__wbNoAuto = true; save(); window.__wbNoAuto = false;
+    lset(UK, user.uid);
+    lset(HK, JSON.stringify(snapshot().cur));
+    lset(LS, new Date().toISOString());
+    toast("✓ ઓનલાઈનથી તમારો ડેટા પાછો આવ્યો");
+    setTimeout(function () { location.reload(); }, 700);
+  }
 
   window.cloudRestore = async function () {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
@@ -99,20 +116,53 @@
       if (pp.empty) { alert("ઓનલાઈન હજુ કોઈ ડેટા સેવ કરેલો નથી."); return; }
       var ps = []; pp.forEach(function (d) { ps.push(d.data()); });
       if (!confirm("ઓનલાઈન " + gu(ps.length) + " સભ્યો છે.\nફોનનો હાલનો ડેટા બદલાઈ જશે. આગળ વધવું છે?")) return;
-      try { localStorage.setItem(K + "-prev", JSON.stringify(D)); } catch (e) {}
-      var nd = Object.assign({}, mm.exists ? mm.data() : {}, { ps: ps });
-      delete nd.count; delete nd.savedAt;
-      D = nd;
-      window.__wbNoAuto = true; save(); window.__wbNoAuto = false;
-      lset(UK, user.uid);
-      lset(HK, JSON.stringify(snapshot().cur));
-      lset(LS, new Date().toISOString());
-      toast("✓ ઓનલાઈનથી ડેટા પાછો આવ્યો");
-      setTimeout(function () { location.reload(); }, 700);
+      await applyOnline(ps, mm);
     } catch (e) {
       alert("ડેટા લાવી શકાયો નહીં: " + ((e && e.code) || e));
     }
   };
+
+  // ---------- Automatic link after Google login ----------
+  var linking = false, asked = false;
+  async function autoLink() {
+    if (!user || isLinked() || linking || asked) return;
+    linking = true;
+    try {
+      var base = db.collection("users").doc(user.uid);
+      var res = await Promise.all([base.collection("people").limit(1).get(), base.collection("meta").doc("main").get()]);
+      var cloudHas = !res[0].empty;
+      var localN = D.ps.length;
+      if (!cloudHas) {
+        // online is empty: phone data (if any) goes online, auto-save starts
+        lset(UK, user.uid); lset(HK, "{}");
+        window.__wbFirst = true;
+        window.cloudAutoSave();
+        toast("☁️ લોગિન થઈ ગયું — હવેથી ડેટા આપોઆપ ઓનલાઈન સેવ થશે");
+        refreshAll();
+      } else if (localN <= 1) {
+        // new phone: bring the online data back, no question
+        var all = await base.collection("people").get();
+        var ps = []; all.forEach(function (d) { ps.push(d.data()); });
+        await applyOnline(ps, res[1]);
+      } else {
+        asked = true;
+        var all2 = await base.collection("people").get();
+        if (confirm("ઓનલાઈન તમારો ડેટા મળ્યો (" + gu(all2.size) + " સભ્યો). ફોનમાં " + gu(localN) + " સભ્યો છે.\n\nOK = ઓનલાઈનનો ડેટા વાપરો (ફોનનો ડેટા બદલાશે)\nCancel = ફોનનો ડેટા વાપરો (ઓનલાઈનનો ડેટા બદલાશે)")) {
+          var ps2 = []; all2.forEach(function (d) { ps2.push(d.data()); });
+          await applyOnline(ps2, res[1]);
+        } else if (confirm("ખાતરી? ઓનલાઈનનો જૂનો ડેટા ભૂંસાઈ જશે અને ફોનનો ડેટા રહેશે.")) {
+          await doUpload();
+          window.cloudAutoSave();
+        }
+      }
+    } catch (e) { /* try again next time */ }
+    linking = false;
+  }
+
+  function refreshAll() {
+    refreshSettings();
+    if (document.getElementById("wbLoginBtn") && window.empty) window.empty();
+  }
 
   // ---------- Auto-save (only changed people are uploaded) ----------
   var timer = null, busy = false, pending = false;
@@ -156,6 +206,7 @@
       if (ops.length) {
         lset(HK, JSON.stringify(snap.cur));
         lset(LS, new Date().toISOString());
+        if (window.__wbFirst && D.ps.length) { window.__wbFirst = false; toast("✓ તમારો ડેટા ઓનલાઈન સુરક્ષિત થઈ ગયો"); }
       }
     } catch (e) {
       toast("☁️ ઓનલાઈન સેવ થયું નહીં, પછી ફરી પ્રયત્ન થશે");
@@ -168,6 +219,15 @@
     if (lget(AK) === "off") { lset(AK, "on"); toast("🔄 ઓટો-સેવ ચાલુ"); window.cloudAutoSave(); }
     else { lset(AK, "off"); toast("ઓટો-સેવ બંધ"); }
     refreshSettings();
+  };
+
+  window.cloudLinked = function () { return isLinked(); };
+
+  window.cloudEmptyHtml = function () {
+    if (user) {
+      return '<p id="wbLoginBtn" style="text-align:center;font-weight:800;color:#166534;margin:14px 0 0">✓ લોગિન: ' + esc(user.email || "") + '<br><span style="font-size:13px;color:#78716c;font-weight:700">હવે પ્રોફાઇલ બનાવો, ડેટા આપોઆપ ઓનલાઈન સેવ થશે.</span></p>';
+    }
+    return '<button id="wbLoginBtn" class="bk" style="margin-top:12px;background:#fff;color:#3b0a0e;border:1.5px solid #d6d3d1" onclick="cloudLogin()">🔐 પહેલેથી ખાતું છે? Google થી લોગિન કરો</button>';
   };
 
   window.cloudCardHtml = function () {

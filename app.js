@@ -1352,7 +1352,7 @@ function tab(t,skipPush=false,targetId=null,side="auto"){
 }
 
 function empty(){$("#tv").hidden=true;$("#pf").hidden=false;
- $("#pf").innerHTML='<div class="pad"><div class="hd"><i class="r big blue">વ</i><h2>વડબૂક</h2><p>તમારા પરિવારનો વડ, તમારા હાથે</p></div><button class="bk" onclick="first()">પ્રોફાઇલ બનાવો</button></div>'}
+ $("#pf").innerHTML='<div class="pad"><div class="hd"><i class="r big blue">વ</i><h2>વડબૂક</h2><p>તમારા પરિવારનો વડ, તમારા હાથે</p></div><button class="bk" onclick="first()">પ્રોફાઇલ બનાવો</button>'+(window.cloudEmptyHtml?cloudEmptyHtml():'')+'</div>'}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 D.me&&get(D.me)?show(D.me):empty();
 
@@ -1505,7 +1505,9 @@ function showSettings(skipPush=false){
     <div class="st-row" onclick="backupShare()"><span>📤 WhatsApp / Drive પર મોકલો</span><em>›</em></div>
     <label class="file-lbl st-row"><span>♻️ બેકઅપમાંથી પાછું લાવો</span><em>›</em><input type="file" onchange="restoreFromFile(this)"></label>
   </div>
-  <p style="font-size:12.5px;font-weight:700;color:#78716c;margin:2px 4px 8px">⚠️ તમારો ડેટા આ ફોનમાં જ સેવ છે. નવું કંઈ ઉમેર્યા પછી બેકઅપ લેતા રહો.</p>
+  ${window.cloudLinked&&cloudLinked()
+    ?'<p style="font-size:12.5px;font-weight:700;color:#166534;margin:2px 4px 8px">✓ તમારો ડેટા ઓનલાઈન પણ આપોઆપ સુરક્ષિત થાય છે. બેકઅપ ફાઇલ વધારાની સુરક્ષા માટે છે.</p>'
+    :'<p style="font-size:12.5px;font-weight:700;color:#78716c;margin:2px 4px 8px">⚠️ તમારો ડેટા આ ફોનમાં જ સેવ છે. Google થી લોગિન કરો અથવા બેકઅપ લેતા રહો.</p>'}
 
   <h3 class="fh">ℹ️ એપ વિશે</h3>
   <div class="st-card">
