@@ -69,7 +69,13 @@
     [K, K + "-prev", HK, LS, UK, AK, "wadbook-last-backup"].forEach(function (k) {
       try { localStorage.removeItem(k); } catch (e) {}
     });
-    location.reload();
+    // phone ma pan saaf (memory ma junu data na rahe)
+    D.ps = []; D.me = null; D.ja = ""; D.wadCover = "";
+    window.__wbNoAuto = false;
+    linking = false; asked = false;
+    if (window.empty) window.empty();
+    // seedhu Google no "Gmail pasand karo" box kholo
+    await window.cloudLogin();
   };
 
   window.cloudUpload = async function () {
@@ -177,7 +183,9 @@
 
   function refreshAll() {
     refreshSettings();
-    if (document.getElementById("wbLoginBtn") && window.empty) window.empty();
+    // khali (pehli) screen par login button / email dekhado
+    var onEmpty = document.querySelector('#pf .bk[onclick="first()"]');
+    if (window.empty && (onEmpty || document.getElementById("wbLoginBtn")) && !D.me) window.empty();
   }
 
   // ---------- Auto-save (only changed people are uploaded) ----------
