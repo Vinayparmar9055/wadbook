@@ -39,6 +39,50 @@
     }
     .header h1 { font-size: 18px; font-weight: 700; }
 
+    .menu-btn {
+      margin-left: auto;
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: #fff;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .sort-menu {
+      display: none;
+      position: absolute;
+      right: 12px;
+      top: 52px;
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      min-width: 230px;
+      z-index: 200;
+      overflow: hidden;
+    }
+    .sort-menu.show { display: block; }
+    .sort-title {
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      background: #fffaf3;
+      border-bottom: 1px solid var(--border);
+    }
+    .sort-opt {
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 1px solid #f3e8da;
+    }
+    .sort-opt:last-child { border-bottom: none; }
+    .sort-opt.on { background: #f5ebe0; color: var(--primary-dark); }
+
     .search-wrap { position: relative; }
     .search-input {
       width: 100%;
@@ -181,6 +225,14 @@
     <div class="header-top">
       <button class="back-btn" onclick="goBack()">← પાછા</button>
       <h1>ગામ અને શાખ ડિરેક્ટરી</h1>
+      <button class="menu-btn" onclick="toggleSortMenu(event)">⋮</button>
+      <div class="sort-menu" id="sortMenu">
+        <div class="sort-title">ગોઠવણી (Sort by)</div>
+        <div class="sort-opt" data-s="az" onclick="setSort('az')">A → Z / અ → ક્ષ</div>
+        <div class="sort-opt" data-s="za" onclick="setSort('za')">Z → A / ક્ષ → અ</div>
+        <div class="sort-opt" data-s="most" onclick="setSort('most')">સૌથી વધુ સભ્યો પહેલા</div>
+        <div class="sort-opt" data-s="least" onclick="setSort('least')">સૌથી ઓછા સભ્યો પહેલા</div>
+      </div>
     </div>
     <div class="search-wrap">
       <input type="text" id="dirSearch" class="search-input" placeholder="નામ, ગામ અથવા શાખ શોધો (દા.ત. વિનય, ભાવનગર, ટડાવા)..." oninput="handleSearch()" />
@@ -200,6 +252,34 @@
   <script>
     let currentTab = "village";
     let selectedFilter = null;
+
+    // ===== Sort (ગોઠવણી) =====
+    let sortMode = "az";
+    const collator = new Intl.Collator("gu", { sensitivity: "base", numeric: true });
+    function byName(a, b) { return collator.compare(a, b); }
+    function toggleSortMenu(e) {
+      e.stopPropagation();
+      document.getElementById("sortMenu").classList.toggle("show");
+      markSort();
+    }
+    function markSort() {
+      document.querySelectorAll(".sort-opt").forEach(o => o.classList.toggle("on", o.dataset.s === sortMode));
+    }
+    function setSort(s) {
+      sortMode = s;
+      document.getElementById("sortMenu").classList.remove("show");
+      markSort();
+      render();
+    }
+    document.addEventListener("click", () => document.getElementById("sortMenu").classList.remove("show"));
+    function sortRows(rows) {
+      rows.sort((a, b) => {
+        if (sortMode === "most" && b.count !== a.count) return b.count - a.count;
+        if (sortMode === "least" && a.count !== b.count) return a.count - b.count;
+        return sortMode === "za" ? byName(b.name, a.name) : byName(a.name, b.name);
+      });
+      return rows;
+    }
 
     window.addEventListener("DOMContentLoaded", () => {
       const params = new URLSearchParams(window.location.search);
@@ -286,7 +366,11 @@
         document.getElementById("tabBar").style.display = "none";
         const target = selectedFilter.name.toLowerCase();
 
-        const matchedMembers = members.filter(m => samajMatch(selectedFilter.type, m, selectedFilter.name));
+        const matchedMembers = members
+          .filter(m => samajMatch(selectedFilter.type, m, selectedFilter.name))
+          .sort((a, b) => sortMode === "za"
+            ? byName(b.name || "", a.name || "")
+            : byName(a.name || "", b.name || ""));
 
         let html = `
           <div class="detail-header">
@@ -337,8 +421,11 @@
       let gridHtml = peopleHtml;
       if (filtered.length) gridHtml += `<div class="sec-title" style="font-weight:800;color:var(--primary-dark);margin:10px 2px 8px;">${currentTab === "village" ? "📍 ગામ / શહેર" : "🏷️ શાખ"}</div>`;
       gridHtml += `<div class="grid">`;
-      filtered.forEach(name => {
-        const count = members.filter(m => samajMatch(currentTab, m, name)).length;
+      const rows = sortRows(filtered.map(name => ({
+        name,
+        count: members.filter(m => samajMatch(currentTab, m, name)).length
+      })));
+      rows.forEach(({ name, count }) => {
 
         gridHtml += `
           <div class="item-card" onclick="openItem('${currentTab}', '${name.replace(/'/g, "\'")}')">
