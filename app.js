@@ -6,8 +6,7 @@ D=D||{ps:[],me:null,ja:"",wadCover:""};
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert("ફોન સ્ટોરેજ ભરાઈ ગયું છે, થોડા નાના ફોટા રાખો.")}try{window.cloudAutoSave&&window.cloudAutoSave()}catch(e){}};
 const ST={d:["red","સ્વર્ગવાસ"],m:["blue","પરિણીત"],u:["green","અપરિણીત"]};
 const get=id=>D.ps.find(p=>p.id==id),nid=()=>Math.max(0,...D.ps.map(p=>p.id))+1;
-const kids=p=>D.ps.filter(c=>c.f==p.id&&c.g!="F").sort((a,b)=>((b.yr||0)-(a.yr||0))||(Number(a.id)-Number(b.id)));
-
+const kids=p=>D.ps.filter(c=>c.f==p.id&&c.g!="F").sort((a,b)=>((a.yr||9999)-(b.yr||9999))||(Number(a.id)-Number(b.id)));
 const RELS={dad:"પિતા",mom:"માતા",bro:"ભાઈ",sis:"બહેન",husb:"પતિ",wife:"પત્ની",son:"દીકરો",dau:"દીકરી"};
 const BLOOD=["A+","A-","B+","B-","O+","O-","AB+","AB-"];
 const GUJ_MONTHS=["કારતક","માગશર","પોષ","મહા","ફાગણ","ચૈત્ર","વૈશાખ","જેઠ","અષાઢ","શ્રાવણ","ભાદરવો","આસો"];
