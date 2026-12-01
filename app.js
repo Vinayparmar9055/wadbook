@@ -30,7 +30,13 @@ function defaultPriv(p){
     tul: isF?"wad":"pub"
   }, (p&&p.priv)||{});
 }
-
+function canShareBio(p){
+  if(!p||!D.me)return false;
+  const m=momOf(p);
+  const parents=[p.f,p.m,m&&m.id].filter(Boolean);
+  if(parents.some(i=>i==D.me))return true;
+  return p.g!=="F" && p.id==D.me;
+}
 function canManage(p){
   if(!p || !D.me)return false;
   if(p.id==D.me)return true;
@@ -969,7 +975,7 @@ function openBiodata(id){
 
   <div class="bt" style="margin-top:14px">
     <button onclick="shut()">બંધ કરો</button>
-    <button class="pr" onclick="shareBiodataCard(${id})">📤 બાયોડેટા કાર્ડ શેર કરો</button>
+        ${canShareBio(p)?`<button class="pr" onclick="shareBiodataCard(${id})">📤 બાયોડેટા કાર્ડ શેર કરો</button>`:`<div style="font-size:12px;opacity:.7;text-align:center">🔒 શેર ફક્ત પરિવાર કરી શકે</div>`}
   </div>
  </div>`;
 
@@ -979,6 +985,7 @@ function openBiodata(id){
 
 // Generate HD Image of Biodata Card and Share via WhatsApp / Native Share
 function shareBiodataCard(id){
+   if(!canShareBio(get(id))){alert("આ બાયોડેટા શેર કરવાની મંજૂરી તમને નથી");return;}
  const p=get(id);if(!p)return;
  const shakh=p.ja||D.ja||p.sur||"";
  const age=calcAge(p.dob,p.yr);
