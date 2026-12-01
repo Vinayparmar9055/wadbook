@@ -2,8 +2,7 @@ const $=s=>document.querySelector(s),gu=n=>String(n).replace(/\d/g,d=>"૦૧૨
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const K="wadbook-v1";let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 D=D||{ps:[],me:null,ja:"",wadCover:""};
-// sabhyo ne id na kram ma goothvo (online restore pachhi kram badlay nahi)
-if(Array.isArray(D.ps))D.ps.sort((a,b)=>{const x=Number(a.id),y=Number(b.id);return(isNaN(x)||isNaN(y))?0:x-y});
+
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert("ફોન સ્ટોરેજ ભરાઈ ગયું છે, થોડા નાના ફોટા રાખો.")}try{window.cloudAutoSave&&window.cloudAutoSave()}catch(e){}};
 const ST={d:["red","સ્વર્ગવાસ"],m:["blue","પરિણીત"],u:["green","અપરિણીત"]};
 const get=id=>D.ps.find(p=>p.id==id),nid=()=>Math.max(0,...D.ps.map(p=>p.id))+1;
