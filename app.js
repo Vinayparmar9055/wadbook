@@ -41,10 +41,16 @@ function canShareBio(p){
 function myVadCode(){
   try{return (window.wbMyVadCode&&window.wbMyVadCode())||localStorage.getItem("wadbook-vad-code")||"";}catch(e){return "";}
 }
+function twoPlaces(p){return !!(p&&p.g=="F"&&(p.s=="m"||p.s=="d"));}
+function husbandOf(p){
+  if(!p)return null;
+  return D.ps.find(x=>(p.sp&&x.id==p.sp)||(p.id!==undefined&&x.sp==p.id))||null;
+}
 function shakhOf(p){
   if(!p)return "";
-  if(p.g=="F"&&p.s=="m"){
-    const husb=D.ps.find(x=>(p.sp&&x.id==p.sp)||x.sp==p.id);
+  if(twoPlaces(p)){
+    if(p.jaS)return p.jaS;
+    const husb=husbandOf(p);
     if(husb&&husb.g!="F"&&husb.ja)return husb.ja;
   }
   return p.ja||"";
@@ -56,13 +62,12 @@ function sameJa(x){
 function vadCodes(p){
   const mine=myVadCode();
   if(!p)return {};
-  const married=(p.g=="F"&&p.s=="m");
-  if(!married){
+  if(!twoPlaces(p)){
     const dad=(p.g=="F"&&p.f)?get(p.f):null;
     return {one:(p.vc!==undefined?p.vc:(sameJa(dad||p)?mine:""))};
   }
   const dad=p.f?get(p.f):null;
-  const husb=D.ps.find(x=>(p.sp&&x.id==p.sp)||x.sp==p.id);
+  const husb=husbandOf(p);
   const piyarMine=!!(dad&&sameJa(dad));
   const sasriMine=!!(husb&&husb.g!="F"&&sameJa(husb));
   return {
@@ -81,11 +86,13 @@ function vcBadgeHtml(p){
   return html?`<div style="text-align:center;margin:4px 0 2px">${html}</div>`:"";
 }
 function toggleVcRows(){
-  const g=$("#f_g"),s2=$("#f_s"),b=$("#vcBox2"),l=$("#vcLbl1");
+  const g=$("#f_g"),s2=$("#f_s"),b=$("#vcBox2"),l=$("#vcLbl1"),jb=$("#jaBox2"),jl=$("#jaLbl1");
   if(!g||!s2||!b)return;
-  const two=(g.value=="F"&&s2.value=="m");
+  const two=(g.value=="F"&&(s2.value=="m"||s2.value=="d"));
   b.hidden=!two;
   if(l)l.textContent=two?"🌳 પિયર વડ-કોડ (પિતાના વડનો)":"🌳 મારા વડનો કોડ";
+  if(jb)jb.style.display=two?"":"none";
+  if(jl)jl.textContent=two?"જાતિ / શાખ (લગ્ન પહેલાં - પિયરની)":"જાતિ / શાખ (નામ સાથે દેખાશે)";
 }
 
 function canManage(p){
@@ -418,6 +425,7 @@ let tempImg=null, tempCover=null;
 function openProfileForm(title, v, isRoot, cb){
  const pv=defaultPriv(v);
  const vcv=vadCodes(v);
+ const jasVal=(v.jaS!==undefined)?v.jaS:((twoPlaces(v)&&husbandOf(v)&&husbandOf(v).g!="F")?(husbandOf(v).ja||""):"");
  const jaVal=(v.ja!==undefined)?v.ja:(isRoot?D.ja:"");
  tempImg=(v.img!==undefined)?v.img:null;
  tempCover=(v.cover!==undefined)?v.cover:(isRoot?D.wadCover:null);
@@ -438,7 +446,8 @@ function openProfileForm(title, v, isRoot, cb){
   <div class="f-sec">૧. મૂળભૂત ઓળખ (જાતિ & અટક)</div>
   <div class="g2">
     <label>નામ *<input id="f_n" type="text" value="${esc(v.n||"")}" placeholder="નામ લખો"></label>
-    <label>જાતિ / શાખ (નામ સાથે દેખાશે)<input id="f_ja" type="text" value="${esc(jaVal)}" placeholder="જાતિ લખો"></label>
+    <label><span id="jaLbl1">જાતિ / શાખ (નામ સાથે દેખાશે)</span><input id="f_ja" type="text" value="${esc(jaVal)}" placeholder="જાતિ લખો"></label>
+    <label id="jaBox2" style="display:none;grid-column:1/-1">જાતિ / શાખ (લગ્ન પછી - સાસરીની, નામ સાથે દેખાશે)<input id="f_jas" type="text" value="${esc(jasVal)}" placeholder="સાસરીની જાતિ લખો"></label>
   </div>
   <div class="g2">
     <label>અટક<input id="f_sur" type="text" value="${esc(v.sur||"")}" placeholder="અટક લખો"></label>
@@ -539,6 +548,7 @@ function openProfileForm(title, v, isRoot, cb){
    img:tempImg,
    cover:tempCover,
    ja:$("#f_ja").value.trim(),
+   jaS:(($("#f_g").value=="F"&&($("#f_s").value=="m"||$("#f_s").value=="d"))?($("#f_jas").value||"").trim():""),
    sur:$("#f_sur").value.trim(),
    g:$("#f_g").value,
    s:$("#f_s").value,
@@ -566,7 +576,7 @@ function openProfileForm(title, v, isRoot, cb){
    poh:$("#f_poh").value.trim(),
    bio:$("#f_bio").value.trim(),
    vc:($("#f_vc").value||"").trim().toUpperCase(),
-   vcS:(($("#f_g").value=="F"&&$("#f_s").value=="m")?($("#f_vcs").value||"").trim().toUpperCase():""),
+   vcS:(($("#f_g").value=="F"&&($("#f_s").value=="m"||$("#f_s").value=="d"))?($("#f_vcs").value||"").trim().toUpperCase():""),
    priv:{
     mob:$("#pv_mob").value,
     dob:$("#pv_dob").value,
