@@ -258,8 +258,10 @@
       myVad = d.exists ? d.data() : null;
     } catch (e) { myVad = null; }
     vadLoaded = true;
+    lset("wadbook-vad-code", myVad ? myVad.code : "");
     refreshSettings();
   }
+  window.wbMyVadCode = function () { return myVad ? myVad.code : (lget("wadbook-vad-code") || ""); };
 
   // Gujarati shakh -> 2-4 letter English prefix (fakt vyanjan, jemke ટડાવા -> TDV)
   var GMAP = { "ક":"K","ખ":"K","ગ":"G","ઘ":"G","ચ":"C","છ":"C","જ":"J","ઝ":"J","ટ":"T","ઠ":"T","ડ":"D","ઢ":"D","ણ":"N","ત":"T","થ":"T","દ":"D","ધ":"D","ન":"N","પ":"P","ફ":"P","બ":"B","ભ":"B","મ":"M","ય":"Y","ર":"R","લ":"L","ળ":"L","વ":"V","શ":"S","ષ":"S","સ":"S","હ":"H" };

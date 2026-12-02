@@ -37,6 +37,40 @@ function canShareBio(p){
   if(parents.some(i=>i==D.me))return true;
   return p.g!=="F" && p.id==D.me;
 }
+// ---------- વડ-કોડ (vad code) ----------
+function myVadCode(){
+  try{return (window.wbMyVadCode&&window.wbMyVadCode())||localStorage.getItem("wadbook-vad-code")||"";}catch(e){return "";}
+}
+function vadCodes(p){
+  const mine=myVadCode();
+  if(!p)return {};
+  const married=(p.g=="F"&&p.s=="m");
+  if(!married)return {one:(p.vc!==undefined?p.vc:mine)};
+  const husb=D.ps.find(x=>(p.sp&&x.id==p.sp)||x.sp==p.id);
+  const inSasri=!!(husb&&husb.g!="F");
+  return {
+    piyar:(p.vc!==undefined?p.vc:(inSasri?"":mine)),
+    sasri:(p.vcS!==undefined?p.vcS:(inSasri?mine:""))
+  };
+}
+function copyVc(c){
+  try{navigator.clipboard.writeText(c);toast("✓ કોડ કોપી થયો: "+c);}
+  catch(e){prompt("કોડ કોપી કરો:",c);}
+}
+function vcBadgeHtml(p){
+  const v=vadCodes(p);
+  const pill=(label,c)=>c?`<span onclick="copyVc('${esc(c)}')" style="display:inline-block;margin:2px 3px;padding:3px 11px;border-radius:99px;background:#fff7e0;border:1.5px solid #d4a347;color:#5c190d;font-size:12.5px;font-weight:800;letter-spacing:.5px;cursor:pointer">🌳 ${label?esc(label)+": ":""}${esc(c)} 📋</span>`:"";
+  const html=v.one!==undefined?pill("",v.one):(pill("સાસરી",v.sasri)+pill("પિયર",v.piyar));
+  return html?`<div style="text-align:center;margin:4px 0 2px">${html}</div>`:"";
+}
+function toggleVcRows(){
+  const g=$("#f_g"),s2=$("#f_s"),b=$("#vcBox2"),l=$("#vcLbl1");
+  if(!g||!s2||!b)return;
+  const two=(g.value=="F"&&s2.value=="m");
+  b.hidden=!two;
+  if(l)l.textContent=two?"🌳 પિયર વડ-કોડ (પિતાના વડનો)":"🌳 મારા વડનો કોડ";
+}
+
 function canManage(p){
   if(!p || !D.me)return false;
   if(p.id==D.me)return true;
@@ -366,6 +400,7 @@ const privSel=(id,val)=>Object.entries(PRIV_OPTS).map(([k,v])=>`<option value="$
 let tempImg=null, tempCover=null;
 function openProfileForm(title, v, isRoot, cb){
  const pv=defaultPriv(v);
+ const vcv=vadCodes(v);
  const jaVal=(v.ja!==undefined)?v.ja:(isRoot?D.ja:"");
  tempImg=(v.img!==undefined)?v.img:null;
  tempCover=(v.cover!==undefined)?v.cover:(isRoot?D.wadCover:null);
@@ -461,10 +496,18 @@ function openProfileForm(title, v, isRoot, cb){
     <div class="priv-row"><span>🌿 તુલસી ક્યારો</span><select id="pv_tul">${privSel("tul",pv.tul)}</select></div>
   </div>
 
+  <div class="f-sec">૬. વડ-કોડ</div>
+  <label><span id="vcLbl1">🌳 મારા વડનો કોડ</span><input id="f_vc" type="text" autocapitalize="characters" value="${esc(vcv.one!==undefined?vcv.one:(vcv.piyar||""))}" placeholder="દા.ત. TDV10501" style="text-transform:uppercase"></label>
+  <div id="vcBox2" hidden>
+    <label>🌳 સાસરી વડ-કોડ (પતિના વડનો)<input id="f_vcs" type="text" autocapitalize="characters" value="${esc(vcv.sasri||"")}" placeholder="દા.ત. TDV10501" style="text-transform:uppercase"></label>
+  </div>
+  <p style="font-size:12px;color:#78716c;font-weight:700;margin:2px 4px 8px">કોડ ન હોય તો ખાલી રાખો. પરણેલી દીકરી બંને કોડ ભરે તો બંને વડમાં દેખાશે.</p>
+
   <div class="bt"><button onclick="shut()">રદ કરો</button><button class="pr" id="ok">સાચવો</button></div>
  </div>`;
 
  $("#sh").hidden=false;
+ try{$("#f_g").addEventListener("change",toggleVcRows);$("#f_s").addEventListener("change",toggleVcRows);toggleVcRows();}catch(e){}
  try{history.pushState({modal:1},"");}catch(e){}
  let busy=false;
  $("#ok").onclick=()=>{
@@ -505,6 +548,8 @@ function openProfileForm(title, v, isRoot, cb){
    sas:$("#f_sas").value.trim(),
    poh:$("#f_poh").value.trim(),
    bio:$("#f_bio").value.trim(),
+   vc:($("#f_vc").value||"").trim().toUpperCase(),
+   vcS:(($("#f_g").value=="F"&&$("#f_s").value=="m")?($("#f_vcs").value||"").trim().toUpperCase():""),
    priv:{
     mob:$("#pv_mob").value,
     dob:$("#pv_dob").value,
@@ -1250,6 +1295,7 @@ function show(id,skipPush=false){
  </div>
  <div class="pr">
  ${avBlock}
+ ${vcBadgeHtml(p)}
  <h2>${esc(pre(p)+full(p))}${titleSuffix?" "+esc(titleSuffix):""}</h2>
  ${memorialNote}
  ${line1?`<p class="ln">${line1}</p>`:""}
