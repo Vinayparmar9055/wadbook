@@ -41,16 +41,33 @@ function canShareBio(p){
 function myVadCode(){
   try{return (window.wbMyVadCode&&window.wbMyVadCode())||localStorage.getItem("wadbook-vad-code")||"";}catch(e){return "";}
 }
+function shakhOf(p){
+  if(!p)return "";
+  if(p.g=="F"&&p.s=="m"){
+    const husb=D.ps.find(x=>(p.sp&&x.id==p.sp)||x.sp==p.id);
+    if(husb&&husb.g!="F"&&husb.ja)return husb.ja;
+  }
+  return p.ja||"";
+}
+function sameJa(x){
+  const a=((x&&x.ja)||"").trim(), b=(D.ja||"").trim();
+  return !a||!b||a==b;
+}
 function vadCodes(p){
   const mine=myVadCode();
   if(!p)return {};
   const married=(p.g=="F"&&p.s=="m");
-  if(!married)return {one:(p.vc!==undefined?p.vc:mine)};
+  if(!married){
+    const dad=(p.g=="F"&&p.f)?get(p.f):null;
+    return {one:(p.vc!==undefined?p.vc:(sameJa(dad||p)?mine:""))};
+  }
+  const dad=p.f?get(p.f):null;
   const husb=D.ps.find(x=>(p.sp&&x.id==p.sp)||x.sp==p.id);
-  const inSasri=!!(husb&&husb.g!="F");
+  const piyarMine=!!(dad&&sameJa(dad));
+  const sasriMine=!!(husb&&husb.g!="F"&&sameJa(husb));
   return {
-    piyar:(p.vc!==undefined?p.vc:(inSasri?"":mine)),
-    sasri:(p.vcS!==undefined?p.vcS:(inSasri?mine:""))
+    piyar:(p.vc!==undefined?p.vc:(piyarMine?mine:"")),
+    sasri:(p.vcS!==undefined?p.vcS:(sasriMine?mine:""))
   };
 }
 function copyVc(c){
@@ -933,7 +950,7 @@ function showSagai(skipPush=false,forId){
 
  const cardsHtml=filtered.length ? filtered.map(p=>{
   const age=calcAge(p.dob,p.yr);
-  const shakh=p.ja||D.ja||p.sur||"";
+  const shakh=shakhOf(p)||D.ja||p.sur||"";
   return `<div class="sag-card">
     <div class="sag-top" onclick="show(${p.id})">
       ${avHtml(p)}
@@ -985,7 +1002,7 @@ function openBiodata(id){
  const pv=defaultPriv(p);
  const canSee=k=>(editable || pv[k]!=="me");
 
- const shakh=p.ja||D.ja||p.sur||"";
+ const shakh=shakhOf(p)||D.ja||p.sur||"";
  const age=calcAge(p.dob,p.yr);
  const dobStr=fmtDate(p.dob,p.yr);
  const ageStr=dobStr ? (dobStr + (age!==null?` (${gu(age)} વર્ષ)`:"")) : "";
@@ -1032,7 +1049,7 @@ function openBiodata(id){
 function shareBiodataCard(id){
    if(!canShareBio(get(id))){alert("આ બાયોડેટા શેર કરવાની મંજૂરી તમને નથી");return;}
  const p=get(id);if(!p)return;
- const shakh=p.ja||D.ja||p.sur||"";
+ const shakh=shakhOf(p)||D.ja||p.sur||"";
  const age=calcAge(p.dob,p.yr);
  const dobStr=fmtDate(p.dob,p.yr);
  const dad=(p.f&&get(p.f))?get(p.f):null;
@@ -1209,7 +1226,7 @@ function show(id,skipPush=false){
  const canSee=k=>(editable || pv[k]!=="me");
 
  // 1. Name Heading uses Jati/Shakha
- const shakh=p.ja||(isSelf?D.ja:"");
+ const shakh=shakhOf(p)||(isSelf?D.ja:"");
  const titleSuffix=shakh||p.sur||"";
 
  // 2. Top Handle: Atak, Vatan, Rahethan, Sampark (Mobile)
@@ -1315,7 +1332,7 @@ function show(id,skipPush=false){
 function shareProfile(id){
  const p=get(id)||get(D.me);
  if(!p)return;
- const shakh=p.ja||D.ja||p.sur||"";
+ const shakh=shakhOf(p)||D.ja||p.sur||"";
  const txt=`🌳 Wadbook પરિવાર પરિચય\n${pre(p)+full(p)} ${shakh}\nવતન: ${p.gam||"-"} | રહેઠાણ: ${p.rah||"-"}`;
  if(navigator.share){navigator.share({title:"Wadbook",text:txt}).catch(()=>{});}
  else{alert(txt);}
