@@ -32,7 +32,7 @@
     if (document.getElementById("setPage") && window.showSettings) showSettings(true);
   }
 
-  auth.onAuthStateChanged(function (u) { user = u; refreshAll(); if (u) { autoLink(); window.cloudAutoSave(); } });
+  auth.onAuthStateChanged(function (u) { user = u; if (!u) { myVad = null; vadLoaded = false; } refreshAll(); if (u) { autoLink(); window.cloudAutoSave(); loadMyVad(); } });
   auth.getRedirectResult().catch(function () {});
 
   window.cloudLogin = async function () {
@@ -248,6 +248,81 @@
     refreshSettings();
   };
 
+  // ---------- Vad code (step 1): admin banave che vad no code ----------
+  var myVad = null, vadLoaded = false;
+
+  async function loadMyVad() {
+    if (!user) { myVad = null; vadLoaded = false; return; }
+    try {
+      var d = await db.collection("users").doc(user.uid).collection("meta").doc("vad").get();
+      myVad = d.exists ? d.data() : null;
+    } catch (e) { myVad = null; }
+    vadLoaded = true;
+    refreshSettings();
+  }
+
+  window.vadCreate = async function () {
+    if (!user) { toast("પહેલા લોગિન કરો"); return; }
+    if (myVad) { alert("તમારો વડ-કોડ પહેલેથી બની ગયો છે: " + myVad.code); return; }
+    var pf = prompt("તમારી જાતિ/શાખનો ટૂંકો કોડ લખો (૨ થી ૪ અંગ્રેજી અક્ષર)\nદા.ત. ટડાવા માટે TDV", "TDV");
+    if (pf === null) return;
+    pf = pf.trim().toUpperCase();
+    if (!/^[A-Z]{2,4}$/.test(pf)) { alert("ફક્ત ૨ થી ૪ અંગ્રેજી અક્ષર લખો (દા.ત. TDV)"); return; }
+    var nm = prompt("તમારા વડનું નામ લખો (દા.ત. પરમાર પરિવાર - ટડાય)", "");
+    if (nm === null) return;
+    nm = nm.trim();
+    if (!nm) { alert("વડનું નામ લખો"); return; }
+    if (!confirm("વડ-કોડ બનાવવો છે?\n\nનામ: " + nm + "\nકોડ ની શરૂઆત: " + pf + "\n\nતમે આ વડના એડમિન બનશો. કોડ એકવાર બન્યા પછી બદલી શકાશે નહીં.")) return;
+    toast("⏳ વડ-કોડ બની રહ્યો છે...");
+    try {
+      var meP = (D.me && typeof get === "function") ? get(D.me) : null;
+      var adminName = (meP && typeof full === "function") ? full(meP) : (user.displayName || "");
+      var adminVillage = meP ? (meP.gam || meP.rah || "") : "";
+      var cref = db.collection("counters").doc(pf);
+      var code = await db.runTransaction(function (tx) {
+        return tx.get(cref).then(function (c) {
+          var n = c.exists ? c.data().n + 1 : 1;
+          var cd = pf + String(10500 + n);
+          tx.set(cref, { n: n });
+          var info = { code: cd, name: nm, jati: pf, adminUid: user.uid, adminName: adminName, adminVillage: adminVillage, createdAt: new Date().toISOString() };
+          tx.set(db.collection("vads").doc(cd), info);
+          tx.set(db.collection("users").doc(user.uid).collection("meta").doc("vad"), info);
+          return cd;
+        });
+      });
+      await loadMyVad();
+      alert("✓ તમારો વડ-કોડ બની ગયો: " + code);
+    } catch (e) {
+      alert("વડ-કોડ બની શક્યો નહીં: " + ((e && e.code) || e));
+    }
+  };
+
+  window.vadShare = async function () {
+    if (!myVad) return;
+    var base = location.href.split("?")[0].split("#")[0].replace(/[^\/]*$/, "");
+    var msg = "🌳 Wadbook - " + myVad.name + "\nમારા વડનો કોડ: " + myVad.code + "\n\nઆ એપ ખોલવા માટે: " + base;
+    try {
+      if (navigator.share) { await navigator.share({ text: msg }); return; }
+    } catch (e) { return; }
+    try { await navigator.clipboard.writeText(msg); toast("✓ કોડ કોપી થઈ ગયો"); }
+    catch (e) { prompt("આ લખાણ કોપી કરો:", msg); }
+  };
+
+  function vadCardHtml() {
+    if (!user) return "";
+    var h = '<h3 class="fh">🌳 વડ-કોડ</h3><div class="st-card">';
+    if (!vadLoaded) {
+      h += '<div class="st-row"><span>⏳ તપાસ ચાલુ છે...</span></div>';
+    } else if (myVad) {
+      h += '<div class="st-row"><span>તમારો વડ-કોડ</span><b style="font-size:17px;letter-spacing:1px">' + esc(myVad.code) + '</b></div>' +
+        '<div class="st-row"><span>' + esc(myVad.name || "") + '</span></div>' +
+        '<div class="st-row" onclick="vadShare()"><span>📤 કોડ બીજાને મોકલો</span><em>›</em></div>';
+    } else {
+      h += '<div class="st-row" onclick="vadCreate()"><span>➕ મારા વડનો કોડ બનાવો</span><em>›</em></div>';
+    }
+    return h + '</div>';
+  }
+
   window.cloudLinked = function () { return isLinked(); };
 
   window.cloudEmptyHtml = function () {
@@ -269,6 +344,6 @@
       '<div class="st-row"><span>લોગિન</span><b style="font-size:13px">' + esc(user.email || user.displayName || "") + '</b></div>' +
       (isLinked() ? '' : '<div class="st-row" onclick="cloudUpload()"><span>⬆️ ઓનલાઈન સેવ કરો</span><em>›</em></div>') +
       '<div class="st-row" onclick="cloudLogout()"><span>🚪 બીજી Gmail થી લોગિન કરો</span><em>›</em></div>' +
-      '</div>';
+      '</div>' + vadCardHtml();
   };
 })();
