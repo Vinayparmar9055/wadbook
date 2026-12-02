@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>સમાજ સૂચના / અપડેટ્સ - Wadbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #fdf8ef;
+      --card-bg: #ffffff;
+      --primary: #6b2d1b;
+      --gold: #c8963e;
+      --text-dark: #2c1e16;
+      --text-muted: #6e5c52;
+      --wa-green: #1f8a4c;
+      --danger: #c82333;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Gujarati', sans-serif, system-ui; }
+    body { background: var(--bg-cream); color: var(--text-dark); padding-bottom: 85px; }
+
+    /* Header */
+    .notice-header {
+      background: linear-gradient(135deg, var(--primary), #8c3d25);
+      color: #fdf8ef;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fdf8ef;
+      text-decoration: none;
+      font-size: 1.1rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .header-top h1 { font-size: 1.05rem; font-weight: 700; }
+    .admin-toggle {
+      font-size: 0.72rem;
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.4);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 20px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .admin-toggle.active { background: var(--gold); color: #2c1e16; font-weight: bold; }
+
+    /* Search & Category Chips */
+    .filter-wrap {
+      background: #f5ebd6;
+      border-bottom: 1px solid #e2d2b5;
+      padding: 10px 12px;
+    }
+    .search-box {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #d4bfa0;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: #fff;
+      margin-bottom: 10px;
+    }
+    .cat-chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .cat-chips::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid #d4bfa0;
+      background: #fff;
+      color: var(--primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fdf8ef;
+      border-color: var(--primary);
+    }
+
+    /* Notice Cards */
+    .notice-list {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .notice-card {
+      background: var(--card-bg);
+      border: 1.5px solid #e6d3b3;
+      border-left: 5px solid var(--gold);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 3px 10px rgba(107, 45, 27, 0.08);
+    }
+    .notice-card.pinned {
+      border-left-color: var(--primary);
+      background: #fffdf7;
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .cat-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 12px;
+    }
+    .cat-karyakram { background: #e8f5e9; color: #1b5e20; }
+    .cat-meeting { background: #e3f2fd; color: #0d47a1; }
+    .cat-dukhad { background: #fce4ec; color: #880e4f; }
+    .cat-general { background: #fff3e0; color: #e65100; }
+
+    .pin-badge {
+      font-size: 0.72rem;
+      background: var(--primary);
+      color: #fdf8ef;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .post-date { font-size: 0.75rem; color: var(--text-muted); }
+
+    .notice-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 8px;
+      line-height: 1.35;
+    }
+    .info-row {
+      font-size: 0.85rem;
+      color: #4a372d;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .notice-desc {
+      font-size: 0.92rem;
+      color: var(--text-dark);
+      line-height: 1.55;
+      margin-top: 8px;
+      white-space: pre-line;
+    }
+    .notice-img {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-top: 10px;
+      border: 1px solid #e6d3b3;
+      cursor: pointer;
+    }
+    .posted-by {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      font-style: italic;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed #e6d3b3;
+    }
+    .btn {
+      flex: 1;
+      padding: 9px 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-wa { background: var(--wa-green); color: #fff; }
+    .btn-pin { background: #f3e6d0; color: var(--primary); flex: 0.45; }
+    .btn-del { background: var(--danger); color: #fff; flex: 0.35; }
+
+    /* Floating Add Button (Only visible in Admin/Committee mode) */
+    .fab-add {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: #fdf8ef;
+      border: 2px solid var(--gold);
+      padding: 12px 18px;
+      border-radius: 30px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      cursor: pointer;
+      z-index: 90;
+    }
+    .fab-add.show { display: inline-block; }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 14px;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-box h2 { font-size: 1.1rem; color: var(--primary); margin-bottom: 12px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 0.93rem;
+    }
+    .form-group textarea { min-height: 95px; resize: vertical; }
+    .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-cancel { background: #e0e0e0; color: #333; }
+    .btn-save { background: var(--primary); color: #fdf8ef; }
+
+    /* Image Lightbox */
+    .img-viewer {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.9);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .img-viewer.open { display: flex; }
+    .img-viewer img { max-width: 100%; max-height: 90vh; border-radius: 8px; }
+
+    .empty-msg { text-align: center; padding: 45px 20px; color: var(--text-muted); line-height: 1.6; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="notice-header">
+    <div class="header-top">
+      <div class="header-left">
+        <a href="index.html" class="back-btn" aria-label="પાછા જાઓ">←</a>
+        <h1>📢 સમાજ સૂચના / અપડેટ્સ</h1>
+      </div>
+      <button id="adminToggleBtn" class="admin-toggle" onclick="toggleAdminMode()">Admin: OFF</button>
+    </div>
+  </header>
+
+  <!-- Search & Category Filter -->
+  <div class="filter-wrap">
+    <input type="text" id="searchInput" class="search-box" placeholder="સૂચના, સ્થળ કે વિષય શોધો..." oninput="renderNotices()">
+    <div class="cat-chips">
+      <button class="chip active" onclick="setCategory('all', this)">બધા</button>
+      <button class="chip" onclick="setCategory('કાર્યક્રમ', this)">🎉 કાર્યક્રમ</button>
+      <button class="chip" onclick="setCategory('મીટિંગ', this)">🏛️ મીટિંગ</button>
+      <button class="chip" onclick="setCategory('દુઃખદ સમાચાર', this)">🕊️ દુઃખદ સમાચાર</button>
+      <button class="chip" onclick="setCategory('સામાન્ય સૂચના', this)">📌 સામાન્ય સૂચના</button>
+    </div>
+  </div>
+
+  <!-- Notices List -->
+  <div id="noticeList" class="notice-list">
+    <div class="empty-msg">સૂચનાઓ લોડ થઈ રહી છે...</div>
+  </div>
+
+  <!-- Add Notice Floating Button (Admin / Committee) -->
+  <button id="fabAdd" class="fab-add" onclick="openModal()">+ નવી સૂચના મૂકો</button>
+
+  <!-- Add Notice Modal -->
+  <div id="addModal" class="modal-overlay">
+    <div class="modal-box">
+      <h2>નવી સમાજ સૂચના ઉમેરો</h2>
+      <form id="noticeForm" onsubmit="submitNotice(event)">
+        <div class="form-group">
+          <label>કેટેગરી *</label>
+          <select id="nCategory" required>
+            <option value="કાર્યક્રમ">🎉 કાર્યક્રમ (સ્નેહમિલન / સમૂહ લગ્ન)</option>
+            <option value="મીટિંગ">🏛️ મીટિંગ (કારોબારી / સમિતિ)</option>
+            <option value="સામાન્ય સૂચના">📌 સામાન્ય સૂચના / જાહેરાત</option>
+            <option value="દુઃખદ સમાચાર">🕊️ દુઃખદ સમાચાર / બેસણું</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>વિષય / હેડિંગ *</label>
+          <input type="text" id="nTitle" required placeholder="દા.ત. વાર્ષિક સ્નેહમિલન અને સરસ્વતી સન્માન સમારોહ">
+        </div>
+        <div class="form-group">
+          <label>તારીખ અને સમય (વૈકલ્પિક)</label>
+          <input type="text" id="nEventDate" placeholder="દા.ત. રવિવાર, 20 ડિસેમ્બર 2026 - સવારે 9:00 કલાકે">
+        </div>
+        <div class="form-group">
+          <label>સ્થળ (વૈકલ્પિક)</label>
+          <input type="text" id="nLocation" placeholder="દા.ત. સમાજ વાડી, પાલનપુર">
+        </div>
+        <div class="form-group">
+          <label>વિસ્તૃત માહિતી *</label>
+          <textarea id="nDesc" required placeholder="સૂચનાની પૂરી વિગત અહીં લખો..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>પોસ્ટ કરનારનું નામ / હોદ્દો</label>
+          <input type="text" id="nPostedBy" placeholder="દા.ત. શ્રી બનાસકાંઠા ગુર્જર પ્રજાપતિ સમાજ કારોબારી">
+        </div>
+        <div class="form-group">
+          <label>કંકોત્રી / ફોટો / પત્રિકા (વૈકલ્પિક)</label>
+          <input type="file" id="nPhoto" accept="image/*">
+        </div>
+        <div class="modal-btns">
+          <button type="button" class="btn btn-cancel" onclick="closeModal()">રદ કરો</button>
+          <button type="submit" id="saveNoticeBtn" class="btn btn-save">પોસ્ટ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Full-screen Image Viewer -->
+  <div id="imgViewer" class="img-viewer" onclick="this.classList.remove('open')">
+    <img id="viewerImg" src="" alt="Preview">
+  </div>
+
+  <!-- Firebase Scripts -->
+  <script src="firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
+          firebase.initializeApp(firebaseConfig);
+        }
+        if (firebase.apps.length) {
+          db = firebase.firestore();
+        }
+      }
+    } catch (e) {
+      console.warn('Firebase fallback to localStorage:', e);
+    }
+
+    let notices = JSON.parse(localStorage.getItem('wadbook_notices')) || [];
+    let currentCategory = 'all';
+    let isAdmin = false;
+
+    if (db) {
+      db.collection('wadbook_notices').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+        const list = [];
+        snapshot.forEach(doc => {
+          list.push({ id: doc.id, ...doc.data() });
+        });
+        notices = list;
+        localStorage.setItem('wadbook_notices', JSON.stringify(notices));
+        renderNotices();
+      }, err => {
+        console.warn('Firestore error:', err);
+        renderNotices();
+      });
+    } else {
+      renderNotices();
+    }
+
+    function toggleAdminMode() {
+      isAdmin = !isAdmin;
+      const btn = document.getElementById('adminToggleBtn');
+      const fab = document.getElementById('fabAdd');
+      btn.textContent = isAdmin ? 'Admin: ON' : 'Admin: OFF';
+      btn.classList.toggle('active', isAdmin);
+      fab.classList.toggle('show', isAdmin);
+      renderNotices();
+    }
+
+    function setCategory(cat, el) {
+      currentCategory = cat;
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      renderNotices();
+    }
+
+    function getCatClass(cat) {
+      if (cat === 'કાર્યક્રમ') return 'cat-karyakram';
+      if (cat === 'મીટિંગ') return 'cat-meeting';
+      if (cat === 'દુઃખદ સમાચાર') return 'cat-dukhad';
+      return 'cat-general';
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return d.toLocaleDateString('gu-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function renderNotices() {
+      const listEl = document.getElementById('noticeList');
+      const q = document.getElementById('searchInput').value.toLowerCase();
+
+      // Pinned notices always on top
+      const sorted = [...notices].sort((a, b) => {
+        if ((b.pinned ? 1 : 0) !== (a.pinned ? 1 : 0)) return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const filtered = sorted.filter(n => {
+        if (currentCategory !== 'all' && n.category !== currentCategory) return false;
+        if (q) {
+          const text = `${n.title} ${n.desc} ${n.location || ''} ${n.postedBy || ''}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-msg">હાલ કોઈ સૂચના ઉપલબ્ધ નથી.${isAdmin ? '<br>નીચે <b>"+ નવી સૂચના મૂકો"</b> પર ક્લિક કરીને ઉમેરો.' : ''}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(n => `
+        <div class="notice-card ${n.pinned ? 'pinned' : ''}">
+          <div class="card-meta">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="cat-badge ${getCatClass(n.category)}">${n.category}</span>
+              ${n.pinned ? '<span class="pin-badge">📌 ખાસ</span>' : ''}
+            </div>
+            <span class="post-date">${formatTime(n.createdAt)}</span>
+          </div>
+
+          <div class="notice-title">${n.title}</div>
+          ${n.eventDate ? `<div class="info-row">🗓️ ${n.eventDate}</div>` : ''}
+          ${n.location ? `<div class="info-row">📍 ${n.location}</div>` : ''}
+          <div class="notice-desc">${n.desc}</div>
+          ${n.photo ? `<img class="notice-img" src="${n.photo}" alt="Notice Image" onclick="viewImage('${n.id}')">` : ''}
+          ${n.postedBy ? `<div class="posted-by">— ${n.postedBy}</div>` : ''}
+
+          <div class="card-actions">
+            <button class="btn btn-wa" onclick="shareWhatsApp('${n.id}')">📲 WhatsApp પર શેર કરો</button>
+            ${isAdmin ? `
+              <button class="btn btn-pin" onclick="togglePin('${n.id}', ${!n.pinned})">${n.pinned ? 'Unpin' : '📌 Pin'}</button>
+              <button class="btn btn-del" onclick="deleteNotice('${n.id}')">🗑️</button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function viewImage(id) {
+      const n = notices.find(x => String(x.id) === String(id));
+      if (!n || !n.photo) return;
+      document.getElementById('viewerImg').src = n.photo;
+      document.getElementById('imgViewer').classList.add('open');
+    }
+
+    function shareWhatsApp(id) {
+      const n = notices.find(x => String(x.id) === String(id));
+      if (!n) return;
+      let msg = `📢 *સમાજ સૂચના (${n.category})*\n\n`;
+      msg += `*${n.title}*\n`;
+      if (n.eventDate) msg += `🗓️ તારીખ/સમય: ${n.eventDate}\n`;
+      if (n.location) msg += `📍 સ્થળ: ${n.location}\n`;
+      msg += `\n${n.desc}\n`;
+      if (n.postedBy) msg += `\n— ${n.postedBy}`;
+      msg += `\n\n_Wadbook સમાજ એપ દ્વારા શેર કરેલ_`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function openModal() { document.getElementById('addModal').classList.add('open'); }
+    function closeModal() {
+      document.getElementById('addModal').classList.remove('open');
+      document.getElementById('noticeForm').reset();
+    }
+
+    function compressImage(file, maxSize, callback) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width, h = img.height;
+          if (w > h && w > maxSize) { h = h * (maxSize / w); w = maxSize; }
+          else if (h > maxSize) { w = w * (maxSize / h); h = maxSize; }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function submitNotice(e) {
+      e.preventDefault();
+      const btn = document.getElementById('saveNoticeBtn');
+      btn.disabled = true;
+      btn.textContent = 'પોસ્ટ થાય છે...';
+
+      const file = document.getElementById('nPhoto').files[0];
+
+      const saveData = async (photoBase64) => {
+        const entry = {
+          category: document.getElementById('nCategory').value,
+          title: document.getElementById('nTitle').value.trim(),
+          eventDate: document.getElementById('nEventDate').value.trim(),
+          location: document.getElementById('nLocation').value.trim(),
+          desc: document.getElementById('nDesc').value.trim(),
+          postedBy: document.getElementById('nPostedBy').value.trim(),
+          photo: photoBase64,
+          pinned: false,
+          createdAt: Date.now()
+        };
+
+        try {
+          if (db) {
+            await db.collection('wadbook_notices').add(entry);
+          } else {
+            entry.id = String(Date.now());
+            notices.unshift(entry);
+            localStorage.setItem('wadbook_notices', JSON.stringify(notices));
+            renderNotices();
+          }
+          closeModal();
+          alert('સૂચના સફળતાપૂર્વક પોસ્ટ થઈ ગઈ!');
+        } catch (err) {
+          console.error(err);
+          alert('પોસ્ટ કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'પોસ્ટ કરો';
+        }
+      };
+
+      if (file) {
+        compressImage(file, 720, saveData);
+      } else {
+        saveData('');
+      }
+    }
+
+    async function togglePin(id, pinned) {
+      if (db) {
+        await db.collection('wadbook_notices').doc(String(id)).update({ pinned });
+      } else {
+        const idx = notices.findIndex(x => String(x.id) === String(id));
+        if (idx !== -1) {
+          notices[idx].pinned = pinned;
+          localStorage.setItem('wadbook_notices', JSON.stringify(notices));
+          renderNotices();
+        }
+      }
+    }
+
+    async function deleteNotice(id) {
+      if (!confirm('શું તમે આ સૂચના કાઢી નાખવા માંગો છો?')) return;
+      if (db) {
+        await db.collection('wadbook_notices').doc(String(id)).delete();
+      } else {
+        notices = notices.filter(x => String(x.id) !== String(id));
+        localStorage.setItem('wadbook_notices', JSON.stringify(notices));
+        renderNotices();
+      }
+    }
+  </script>
+</body>
+</html>

@@ -4,12 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ - Wadbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-cream: #fdf8ef;
       --card-bg: #ffffff;
-      --primary: #6b2d1b;      /* Wadbook royal brown/maroon */
-      --gold: #c8963e;         /* Royal gold border */
+      --primary: #6b2d1b;
+      --gold: #c8963e;
       --text-dark: #2c1e16;
       --text-muted: #6e5c52;
       --success: #1e7e34;
@@ -17,7 +20,7 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Gujarati', sans-serif, system-ui; }
-    body { background: var(--bg-cream); color: var(--text-dark); padding-bottom: 80px; }
+    body { background: var(--bg-cream); color: var(--text-dark); padding-bottom: 85px; }
 
     /* Header */
     .siddhi-header {
@@ -233,7 +236,6 @@
         <a href="index.html" class="back-btn" aria-label="પાછા જાઓ">←</a>
         <h1>🎓 વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ</h1>
       </div>
-      <!-- Aa button fakt testing mate che; Wadbook ma actual Admin role sathe jodi devu -->
       <button id="adminToggleBtn" class="admin-toggle" onclick="toggleAdminMode()">Admin: OFF</button>
     </div>
   </header>
@@ -264,7 +266,9 @@
   </div>
 
   <!-- Student Cards List -->
-  <div id="cardsContainer" class="cards-container"></div>
+  <div id="cardsContainer" class="cards-container">
+    <div class="empty-msg">માહિતી લોડ થઈ રહી છે...</div>
+  </div>
 
   <!-- Add New Button -->
   <button class="fab-add" onclick="openModal()">+ સિદ્ધિ ઉમેરો</button>
@@ -284,7 +288,7 @@
         </div>
         <div class="form-group">
           <label>ગામ / શહેર *</label>
-          <input type="text" id="fVillage" required placeholder="દા.ત. ભાવનગર">
+          <input type="text" id="fVillage" required placeholder="દા.ત. ટડાવ">
         </div>
         <div class="form-group">
           <label>ધોરણ / ડિગ્રી *</label>
@@ -314,7 +318,7 @@
         </div>
         <div class="modal-btns">
           <button type="button" class="btn btn-cancel" onclick="closeModal()">રદ કરો</button>
-          <button type="submit" class="btn btn-card">સબમિટ કરો</button>
+          <button type="submit" id="submitBtn" class="btn btn-card">સબમિટ કરો</button>
         </div>
       </form>
     </div>
@@ -323,27 +327,55 @@
   <!-- Hidden Canvas for Abhinandan Card Generation -->
   <canvas id="cardCanvas" width="800" height="1000" style="display:none;"></canvas>
 
-  <script>
-    // Sample initial data (Wadbook ma aa Firebase / Database mathi aavshe)
-    const defaultData = [
-      {
-        id: 1,
-        name: "આરવ રમેશભાઈ પટેલ",
-        father: "રમેશભાઈ પટેલ",
-        village: "ભાવનગર",
-        std: "ધોરણ 10",
-        result: "94.20% (A1)",
-        year: "2026",
-        photo: "",
-        status: "approved"
-      }
-    ];
+  <!-- Firebase Scripts (Online Sync) -->
+  <script src="firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-    let achievements = JSON.parse(localStorage.getItem('wadbook_siddhi')) || defaultData;
+  <script>
+    // Initialize Firestore if available
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
+          firebase.initializeApp(firebaseConfig);
+        }
+        if (firebase.apps.length) {
+          db = firebase.firestore();
+        }
+      }
+    } catch (e) {
+      console.warn('Firebase init fallback to localStorage:', e);
+    }
+
+    // Remove old demo entry if saved in localStorage
+    let localData = JSON.parse(localStorage.getItem('wadbook_siddhi')) || [];
+    localData = localData.filter(item => item.name !== 'આરવ રમેશભાઈ પટેલ');
+    localStorage.setItem('wadbook_siddhi', JSON.stringify(localData));
+
+    let achievements = localData;
     let isAdmin = false;
     let currentTab = 'approved';
 
-    function saveData() {
+    // Real-time online sync from Firebase Firestore
+    if (db) {
+      db.collection('wadbook_siddhi').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+        const list = [];
+        snapshot.forEach(doc => {
+          list.push({ id: doc.id, ...doc.data() });
+        });
+        achievements = list;
+        localStorage.setItem('wadbook_siddhi', JSON.stringify(achievements));
+        renderCards();
+      }, err => {
+        console.warn('Firestore listen error:', err);
+        renderCards();
+      });
+    } else {
+      renderCards();
+    }
+
+    function saveLocal() {
       localStorage.setItem('wadbook_siddhi', JSON.stringify(achievements));
     }
 
@@ -371,7 +403,6 @@
       const std = document.getElementById('stdFilter').value;
       const year = document.getElementById('yearFilter').value;
 
-      // Update pending count
       const pendingCount = achievements.filter(a => a.status === 'pending').length;
       document.getElementById('pendingCount').textContent = pendingCount;
 
@@ -384,7 +415,7 @@
       });
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="empty-msg">કોઈ માહિતી મળી નથી.</div>`;
+        container.innerHTML = `<div class="empty-msg">હજુ સુધી કોઈ સિદ્ધિ ઉમેરાઈ નથી.<br>નીચે <b>"+ સિદ્ધિ ઉમેરો"</b> પર ક્લિક કરીને ઉમેરો.</div>`;
         return;
       }
 
@@ -402,14 +433,14 @@
           <div class="result-badge">${item.std} — ${item.result}</div>
           <div class="card-actions">
             ${item.status === 'approved' ? `
-              <button class="btn btn-card" onclick="downloadAbhinandanCard(${item.id})">🎉 અભિનંદન કાર્ડ</button>
+              <button class="btn btn-card" onclick="downloadAbhinandanCard('${item.id}')">🎉 અભિનંદન કાર્ડ</button>
             ` : ''}
             ${isAdmin && item.status === 'pending' ? `
-              <button class="btn btn-approve" onclick="updateStatus(${item.id}, 'approved')">✓ મંજૂર કરો</button>
-              <button class="btn btn-reject" onclick="deleteEntry(${item.id})">✕ રદ કરો</button>
+              <button class="btn btn-approve" onclick="updateStatus('${item.id}', 'approved')">✓ મંજૂર કરો</button>
+              <button class="btn btn-reject" onclick="deleteEntry('${item.id}')">✕ રદ કરો</button>
             ` : ''}
             ${isAdmin && item.status === 'approved' ? `
-              <button class="btn btn-reject" style="flex:0.4;" onclick="deleteEntry(${item.id})">🗑️</button>
+              <button class="btn btn-reject" style="flex:0.4;" onclick="deleteEntry('${item.id}')">🗑️</button>
             ` : ''}
           </div>
         </div>
@@ -422,14 +453,36 @@
       document.getElementById('siddhiForm').reset();
     }
 
+    // Compress image before saving to Firestore (keeps size small & fast)
+    function compressImage(file, maxSize, callback) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width, h = img.height;
+          if (w > h && w > maxSize) { h = h * (maxSize / w); w = maxSize; }
+          else if (h > maxSize) { w = w * (maxSize / h); h = maxSize; }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     function submitForm(e) {
       e.preventDefault();
-      const fileInput = document.getElementById('fPhoto');
-      const file = fileInput.files[0];
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'સેવ થાય છે...';
 
-      const saveEntry = (photoBase64) => {
+      const file = document.getElementById('fPhoto').files[0];
+
+      const saveEntry = async (photoBase64) => {
         const newEntry = {
-          id: Date.now(),
           name: document.getElementById('fName').value.trim(),
           father: document.getElementById('fFather').value.trim(),
           village: document.getElementById('fVillage').value.trim(),
@@ -437,54 +490,72 @@
           result: document.getElementById('fResult').value.trim(),
           year: document.getElementById('fYear').value,
           photo: photoBase64,
-          status: isAdmin ? 'approved' : 'pending'
+          status: isAdmin ? 'approved' : 'pending',
+          createdAt: Date.now()
         };
-        achievements.unshift(newEntry);
-        saveData();
-        closeModal();
-        renderCards();
-        alert(isAdmin ? 'સિદ્ધિ સફળતાપૂર્વક ઉમેરાઈ ગઈ!' : 'તમારી માહિતી મોકલાઈ ગઈ છે. એડમિન મંજૂરી બાદ અહીં દેખાશે.');
+
+        try {
+          if (db) {
+            await db.collection('wadbook_siddhi').add(newEntry);
+          } else {
+            newEntry.id = String(Date.now());
+            achievements.unshift(newEntry);
+            saveLocal();
+            renderCards();
+          }
+          closeModal();
+          alert(isAdmin ? 'સિદ્ધિ ઓનલાઈન સેવ થઈ ગઈ!' : 'તમારી માહિતી મોકલાઈ ગઈ છે. એડમિન મંજૂરી બાદ બધાને દેખાશે.');
+        } catch (err) {
+          console.error(err);
+          alert('સેવ કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'સબમિટ કરો';
+        }
       };
 
       if (file) {
-        const reader = new FileReader();
-        reader.onload = () => saveEntry(reader.result);
-        reader.readAsDataURL(file);
+        compressImage(file, 360, saveEntry);
       } else {
         saveEntry('');
       }
     }
 
-    function updateStatus(id, status) {
-      const idx = achievements.findIndex(a => a.id === id);
-      if (idx !== -1) {
-        achievements[idx].status = status;
-        saveData();
-        renderCards();
+    async function updateStatus(id, status) {
+      if (db) {
+        await db.collection('wadbook_siddhi').doc(String(id)).update({ status });
+      } else {
+        const idx = achievements.findIndex(a => String(a.id) === String(id));
+        if (idx !== -1) {
+          achievements[idx].status = status;
+          saveLocal();
+          renderCards();
+        }
       }
     }
 
-    function deleteEntry(id) {
-      if (confirm('શું તમે આ એન્ટ્રી કાઢી નાખવા માંગો છો?')) {
-        achievements = achievements.filter(a => a.id !== id);
-        saveData();
+    async function deleteEntry(id) {
+      if (!confirm('શું તમે આ એન્ટ્રી કાઢી નાખવા માંગો છો?')) return;
+      if (db) {
+        await db.collection('wadbook_siddhi').doc(String(id)).delete();
+      } else {
+        achievements = achievements.filter(a => String(a.id) !== String(id));
+        saveLocal();
         renderCards();
       }
     }
 
     // Generate & Download Abhinandan Card Image
     function downloadAbhinandanCard(id) {
-      const item = achievements.find(a => a.id === id);
+      const item = achievements.find(a => String(a.id) === String(id));
       if (!item) return;
 
       const canvas = document.getElementById('cardCanvas');
       const ctx = canvas.getContext('2d');
 
-      // Background
       ctx.fillStyle = '#fdf8ef';
       ctx.fillRect(0, 0, 800, 1000);
 
-      // Royal Border
       ctx.strokeStyle = '#c8963e';
       ctx.lineWidth = 18;
       ctx.strokeRect(25, 25, 750, 950);
@@ -492,7 +563,6 @@
       ctx.lineWidth = 4;
       ctx.strokeRect(45, 45, 710, 910);
 
-      // Top Title
       ctx.fillStyle = '#6b2d1b';
       ctx.font = 'bold 46px sans-serif';
       ctx.textAlign = 'center';
@@ -511,32 +581,27 @@
         ctx.font = '28px sans-serif';
         ctx.fillText('પિતા: ' + item.father + '  |  ગામ: ' + item.village, 400, 615);
 
-        // Result Box
         ctx.fillStyle = '#6b2d1b';
         ctx.fillRect(150, 665, 500, 90);
         ctx.fillStyle = '#fdf8ef';
         ctx.font = 'bold 34px sans-serif';
         ctx.fillText(item.std + ' : ' + item.result, 400, 722);
 
-        // Wishes
         ctx.fillStyle = '#2c1e16';
         ctx.font = '26px sans-serif';
         ctx.fillText('આપની આ ઉજ્જવળ સફળતા બદલ સમગ્ર સમાજ તરફથી', 400, 825);
         ctx.fillText('હાર્દિક શુભેચ્છાઓ અને ઉજ્જવળ ભવિષ્યની કામના.', 400, 865);
 
-        // Footer Branding
         ctx.fillStyle = '#c8963e';
         ctx.font = 'bold 26px sans-serif';
         ctx.fillText('— Wadbook પરિવાર —', 400, 930);
 
-        // Download image
         const link = document.createElement('a');
         link.download = `Abhinandan_${item.name}.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
       };
 
-      // Draw circular photo if available
       if (item.photo) {
         const img = new Image();
         img.onload = () => {
@@ -566,9 +631,6 @@
         drawTextAndExport();
       }
     }
-
-    // Initial render
-    renderCards();
   </script>
 </body>
 </html>
