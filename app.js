@@ -1492,7 +1492,7 @@ function menu(o){const d=$("#dr");if(!o){d.hidden=true;return}
  $("#dp").innerHTML=me?`${avHtml(me)}<div><b>${esc(full(me))}</b><small>${[D.ja&&"જાતિ: "+esc(D.ja),me.gam&&"ગામ: "+esc(me.gam)].filter(Boolean).join(" • ")}</small></div>`:"<div><b>વડબૂક</b><small>પ્રોફાઇલ બનાવો</small></div>";
  const it=[
   ["⚙️","સેટિંગ્સ","પ્રોફાઇલ, પ્રાઇવસી, એપ માહિતી","menu(0);showSettings()",""],
-  ["🛡️","એડમિન પેનલ","નવા સભ્યોની મંજૂરી","soon()","ad soon"],
+  ["🛡️","એડમિન પેનલ","નવા સભ્યોની મંજૂરી","menu(0);window.vadAdminPanel?vadAdminPanel():soon()","ad"],
   ["🏡","ગામ અને શાખ મુજબ શોધો","બનાસકાંઠાના ગામોની યાદી","location.href='directory.html'",""],
   ["🏛️","સમિતિ / કારોબારી","શહેર મુજબ પ્રમુખ, મંત્રી, સભ્યો","location.href='committee.html'",""],
   ["💍","સગાઈ વિભાગ (અપરિણીત યુવાનો)","લીલા સર્કલ 🟢 ધરાવતા સભ્યો","menu(0);showSagai()","hl"],
