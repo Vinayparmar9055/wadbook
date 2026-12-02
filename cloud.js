@@ -261,39 +261,88 @@
     refreshSettings();
   }
 
+  // Gujarati shakh -> 2-4 letter English prefix (fakt vyanjan, jemke ટડાવા -> TDV)
+  var GMAP = { "ક":"K","ખ":"K","ગ":"G","ઘ":"G","ચ":"C","છ":"C","જ":"J","ઝ":"J","ટ":"T","ઠ":"T","ડ":"D","ઢ":"D","ણ":"N","ત":"T","થ":"T","દ":"D","ધ":"D","ન":"N","પ":"P","ફ":"P","બ":"B","ભ":"B","મ":"M","ય":"Y","ર":"R","લ":"L","ળ":"L","વ":"V","શ":"S","ષ":"S","સ":"S","હ":"H" };
+  function prefixFromShakh(txt) {
+    var out = "";
+    String(txt || "").split("").forEach(function (ch) { if (GMAP[ch] && out.length < 3) out += GMAP[ch]; });
+    if (out.length < 2) { var en = String(txt || "").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3); out = en.length >= 2 ? en : "WAD"; }
+    return out;
+  }
+
+  async function freeCodes(prefix, n) {
+    var out = [], tries = 0;
+    while (out.length < n && tries < 20) {
+      tries++;
+      var c = prefix + String(10000 + Math.floor(Math.random() * 90000));
+      if (out.indexOf(c) >= 0) continue;
+      var d = await db.collection("vads").doc(c).get();
+      if (!d.exists) out.push(c);
+    }
+    return out;
+  }
+
+  function vadPick(prefix, nm) {
+    return new Promise(function (resolve) {
+      var ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+      var box = document.createElement("div");
+      box.style.cssText = "background:#fffaf3;border-radius:18px;padding:18px;width:100%;max-width:380px;color:#3b0a0e";
+      ov.appendChild(box);
+      var BT = "display:block;width:100%;margin:8px 0 0;padding:14px;border-radius:12px;border:1.5px solid #d4a347;background:#fff;font-size:20px;font-weight:800;letter-spacing:1.5px;color:#5c190d";
+      var BS = "display:block;width:100%;margin:8px 0 0;padding:11px;border-radius:12px;border:1px solid #d6d3d1;background:#fff;font-size:14px;font-weight:700;color:#57534e";
+      function close(v) { if (ov.parentNode) ov.parentNode.removeChild(ov); resolve(v); }
+      async function load() {
+        box.innerHTML = '<div style="font-weight:800;font-size:16px;text-align:center;padding:14px 0">⏳ કોડ તૈયાર થઈ રહ્યા છે...</div>';
+        var codes = [];
+        try { codes = await freeCodes(prefix, 3); } catch (e) { codes = []; }
+        if (!codes.length) {
+          box.innerHTML = '<div style="font-weight:800;font-size:15px;text-align:center">કોડ બની શક્યા નહીં. ઇન્ટરનેટ ચકાસો.</div><button id="vdMore" style="' + BS + '">🔄 ફરી પ્રયત્ન કરો</button><button id="vdCancel" style="' + BS + '">રદ કરો</button>';
+        } else {
+          var h = '<div style="font-weight:800;font-size:17px">તમારા વડ માટે કોડ પસંદ કરો</div>' +
+            '<div style="font-size:12.5px;color:#78716c;font-weight:700;margin-top:3px">' + esc(nm) + '</div>';
+          codes.forEach(function (c) { h += '<button data-c="' + c + '" style="' + BT + '">' + c + '</button>'; });
+          h += '<button id="vdMore" style="' + BS + '">🔄 બીજા કોડ બતાવો</button><button id="vdCancel" style="' + BS + '">રદ કરો</button>';
+          box.innerHTML = h;
+          box.querySelectorAll("button[data-c]").forEach(function (b) {
+            b.onclick = function () { close(b.getAttribute("data-c")); };
+          });
+        }
+        var m = box.querySelector("#vdMore"); if (m) m.onclick = load;
+        var cn = box.querySelector("#vdCancel"); if (cn) cn.onclick = function () { close(null); };
+      }
+      document.body.appendChild(ov);
+      load();
+    });
+  }
+
   window.vadCreate = async function () {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
     if (myVad) { alert("તમારો વડ-કોડ પહેલેથી બની ગયો છે: " + myVad.code); return; }
-    var pf = prompt("તમારી જાતિ/શાખનો ટૂંકો કોડ લખો (૨ થી ૪ અંગ્રેજી અક્ષર)\nદા.ત. ટડાવા માટે TDV", "TDV");
-    if (pf === null) return;
-    pf = pf.trim().toUpperCase();
-    if (!/^[A-Z]{2,4}$/.test(pf)) { alert("ફક્ત ૨ થી ૪ અંગ્રેજી અક્ષર લખો (દા.ત. TDV)"); return; }
-    var nm = prompt("તમારા વડનું નામ લખો (દા.ત. પરમાર પરિવાર - ટડાય)", "");
-    if (nm === null) return;
-    nm = nm.trim();
-    if (!nm) { alert("વડનું નામ લખો"); return; }
-    if (!confirm("વડ-કોડ બનાવવો છે?\n\nનામ: " + nm + "\nકોડ ની શરૂઆત: " + pf + "\n\nતમે આ વડના એડમિન બનશો. કોડ એકવાર બન્યા પછી બદલી શકાશે નહીં.")) return;
+    var meP = (D.me && typeof get === "function") ? get(D.me) : null;
+    var shakh = (meP && meP.ja) || D.ja || "";
+    var prefix = prefixFromShakh(shakh);
+    var adminName = (meP && typeof full === "function") ? full(meP) : (user.displayName || "");
+    var adminVillage = meP ? (meP.gam || meP.rah || "") : "";
+    var nm = (shakh ? shakh + " વડ" : "વડ") + (adminVillage ? " - " + adminVillage : "");
+    var code = await vadPick(prefix, nm);
+    if (!code) return;
     toast("⏳ વડ-કોડ બની રહ્યો છે...");
     try {
-      var meP = (D.me && typeof get === "function") ? get(D.me) : null;
-      var adminName = (meP && typeof full === "function") ? full(meP) : (user.displayName || "");
-      var adminVillage = meP ? (meP.gam || meP.rah || "") : "";
-      var cref = db.collection("counters").doc(pf);
-      var code = await db.runTransaction(function (tx) {
-        return tx.get(cref).then(function (c) {
-          var n = c.exists ? c.data().n + 1 : 1;
-          var cd = pf + String(10500 + n);
-          tx.set(cref, { n: n });
-          var info = { code: cd, name: nm, jati: pf, adminUid: user.uid, adminName: adminName, adminVillage: adminVillage, createdAt: new Date().toISOString() };
-          tx.set(db.collection("vads").doc(cd), info);
+      var info = { code: code, name: nm, jati: prefix, adminUid: user.uid, adminName: adminName, adminVillage: adminVillage, createdAt: new Date().toISOString() };
+      var vref = db.collection("vads").doc(code);
+      await db.runTransaction(function (tx) {
+        return tx.get(vref).then(function (d) {
+          if (d.exists) throw new Error("code-taken");
+          tx.set(vref, info);
           tx.set(db.collection("users").doc(user.uid).collection("meta").doc("vad"), info);
-          return cd;
         });
       });
       await loadMyVad();
       alert("✓ તમારો વડ-કોડ બની ગયો: " + code);
     } catch (e) {
-      alert("વડ-કોડ બની શક્યો નહીં: " + ((e && e.code) || e));
+      if (e && e.message === "code-taken") alert("આ કોડ હમણાં જ કોઈએ લઈ લીધો છે. ફરી પ્રયત્ન કરો.");
+      else alert("વડ-કોડ બની શક્યો નહીં: " + ((e && e.code) || e));
     }
   };
 
