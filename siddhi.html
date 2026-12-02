@@ -23,22 +23,39 @@
     .siddhi-header {
       background: linear-gradient(135deg, var(--primary), #8c3d25);
       color: #fdf8ef;
-      padding: 16px;
+      padding: 14px 16px;
       position: sticky;
       top: 0;
       z-index: 100;
       box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     }
-    .header-top { display: flex; justify-content: space-between; align-items: center; }
-    .header-top h1 { font-size: 1.15rem; font-weight: 700; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fdf8ef;
+      text-decoration: none;
+      font-size: 1.1rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .header-top h1 { font-size: 1.05rem; font-weight: 700; }
     .admin-toggle {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       background: rgba(255,255,255,0.2);
       border: 1px solid rgba(255,255,255,0.4);
       color: #fff;
       padding: 5px 10px;
       border-radius: 20px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .admin-toggle.active { background: var(--gold); color: #2c1e16; font-weight: bold; }
 
@@ -212,7 +229,10 @@
   <!-- Header -->
   <header class="siddhi-header">
     <div class="header-top">
-      <h1>🎓 વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ</h1>
+      <div class="header-left">
+        <a href="index.html" class="back-btn" aria-label="પાછા જાઓ">←</a>
+        <h1>🎓 વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ</h1>
+      </div>
       <!-- Aa button fakt testing mate che; Wadbook ma actual Admin role sathe jodi devu -->
       <button id="adminToggleBtn" class="admin-toggle" onclick="toggleAdminMode()">Admin: OFF</button>
     </div>
@@ -417,7 +437,7 @@
           result: document.getElementById('fResult').value.trim(),
           year: document.getElementById('fYear').value,
           photo: photoBase64,
-          status: isAdmin ? 'approved' : 'pending' // Admin direct approve thay, user pending ma jay
+          status: isAdmin ? 'approved' : 'pending'
         };
         achievements.unshift(newEntry);
         saveData();
