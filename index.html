@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@800&family=Noto+Sans+Gujarati:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=15">
-  <!-- Splash screen style -->
+  <!-- Splash screen & Unified Menu Card style -->
   <style>
     #splash{
       position:fixed; inset:0; z-index:9999;
@@ -34,6 +34,32 @@
     #splash.hide{ opacity:0; pointer-events:none; }
     /* Sagai section: search bar hidden */
     .sag-search{ display:none !important; }
+
+    /* Unified Royal Card Pattern for ALL Wadbook Menu Items */
+    #dl > button,
+    #dl > a,
+    #dl > div:not(:empty) {
+      display: flex !important;
+      align-items: center !important;
+      gap: 12px !important;
+      width: 100% !important;
+      padding: 13px 14px !important;
+      margin: 8px 0 !important;
+      background: linear-gradient(135deg, #fff8eb, #fdf0d5) !important;
+      border: 1.5px solid #d4a347 !important;
+      border-radius: 14px !important;
+      text-decoration: none !important;
+      color: #5c190d !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+      text-align: left !important;
+      box-sizing: border-box !important;
+    }
+    #dl > #wbBloodBtn,
+    #dl > a[href="blood.html"] {
+      background: linear-gradient(135deg, #fff5f5, #fde8e8) !important;
+      border: 1.5px solid #c82333 !important;
+      color: #7a1019 !important;
+    }
   </style>
 </head>
 <body>
@@ -101,28 +127,28 @@
         <div id="dp"></div>
       </div>
       <nav id="dl">
-        <a href="shradhanjali.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 12px;background:linear-gradient(135deg,#fff8eb,#fdf0d5);border:1.5px solid #d4a347;border-radius:14px;text-decoration:none;color:#5c190d;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a href="shradhanjali.html">
           <span style="font-size:24px;">🕊️</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#5c190d;">અવસાન નોંધ અને શ્રદ્ધાંજલિ</div>
             <div style="font-size:11.5px;color:#7a4b32;font-weight:600;">તાત્કાલિક પત્રિકા બનાવો અને શેર કરો</div>
           </div>
         </a>
-        <a href="siddhi.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 12px;background:linear-gradient(135deg,#fff8eb,#fdf0d5);border:1.5px solid #d4a347;border-radius:14px;text-decoration:none;color:#5c190d;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a href="siddhi.html">
           <span style="font-size:24px;">🎓</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#5c190d;">વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ</div>
             <div style="font-size:11.5px;color:#7a4b32;font-weight:600;">પરિણામ ઉમેરો અને અભિનંદન કાર્ડ બનાવો</div>
           </div>
         </a>
-        <a href="notice.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 12px;background:linear-gradient(135deg,#fff8eb,#fdf0d5);border:1.5px solid #d4a347;border-radius:14px;text-decoration:none;color:#5c190d;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a href="notice.html">
           <span style="font-size:24px;">📢</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#5c190d;">સમાજ સૂચના / અપડેટ્સ</div>
             <div style="font-size:11.5px;color:#7a4b32;font-weight:600;">કાર્યક્રમો, મીટિંગ અને મહત્વના સમાચાર</div>
           </div>
         </a>
-        <a href="blood.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 12px;background:linear-gradient(135deg,#fff5f5,#fde8e8);border:1.5px solid #c82333;border-radius:14px;text-decoration:none;color:#7a1019;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a href="blood.html">
           <span style="font-size:24px;">🩸</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#7a1019;">બ્લડ ડોનર (રક્તદાતા)</div>
@@ -163,7 +189,7 @@
       if (!dl) return;
 
       const cardHTML = `
-        <a id="wbShradhanjaliBtn" href="shradhanjali.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 0;background:linear-gradient(135deg,#fff8eb,#fdf0d5);border:1.5px solid #d4a347;border-radius:14px;text-decoration:none;color:#5c190d;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a id="wbShradhanjaliBtn" href="shradhanjali.html">
           <span style="font-size:24px;">🕊️</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#5c190d;">અવસાન નોંધ અને શ્રદ્ધાંજલિ</div>
@@ -172,7 +198,7 @@
         </a>`;
 
       const siddhiHTML = `
-        <a id="wbSiddhiBtn" href="siddhi.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 0;background:linear-gradient(135deg,#fff8eb,#fdf0d5);border:1.5px solid #d4a347;border-radius:14px;text-decoration:none;color:#5c190d;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a id="wbSiddhiBtn" href="siddhi.html">
           <span style="font-size:24px;">🎓</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#5c190d;">વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ</div>
@@ -181,7 +207,7 @@
         </a>`;
 
       const noticeHTML = `
-        <a id="wbNoticeBtn" href="notice.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 0;background:linear-gradient(135deg,#fff8eb,#fdf0d5);border:1.5px solid #d4a347;border-radius:14px;text-decoration:none;color:#5c190d;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a id="wbNoticeBtn" href="notice.html">
           <span style="font-size:24px;">📢</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#5c190d;">સમાજ સૂચના / અપડેટ્સ</div>
@@ -190,7 +216,7 @@
         </a>`;
 
       const bloodHTML = `
-        <a id="wbBloodBtn" href="blood.html" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin:8px 0;background:linear-gradient(135deg,#fff5f5,#fde8e8);border:1.5px solid #c82333;border-radius:14px;text-decoration:none;color:#7a1019;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <a id="wbBloodBtn" href="blood.html">
           <span style="font-size:24px;">🩸</span>
           <div>
             <div style="font-weight:800;font-size:14.5px;color:#7a1019;">બ્લડ ડોનર (રક્તદાતા)</div>
