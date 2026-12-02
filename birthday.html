@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>આજના જન્મદિવસ - Wadbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #fdf8ef;
+      --card-bg: #ffffff;
+      --primary: #6b2d1b;
+      --gold: #c8963e;
+      --text-dark: #2c1e16;
+      --text-muted: #6e5c52;
+      --wa-green: #1f8a4c;
+      --danger: #c82333;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Gujarati', sans-serif, system-ui; }
+    body { background: var(--bg-cream); color: var(--text-dark); padding-bottom: 85px; }
+
+    /* Header */
+    .bday-header {
+      background: linear-gradient(135deg, var(--primary), #8c3d25);
+      color: #fdf8ef;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fdf8ef;
+      text-decoration: none;
+      font-size: 1.1rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .header-top h1 { font-size: 1.05rem; font-weight: 700; }
+    .admin-toggle {
+      font-size: 0.72rem;
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.4);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 20px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .admin-toggle.active { background: var(--gold); color: #2c1e16; font-weight: bold; }
+
+    /* Tabs & Search */
+    .filter-wrap {
+      background: #f5ebd6;
+      border-bottom: 1px solid #e2d2b5;
+      padding: 10px 12px;
+    }
+    .tab-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1.5px solid #d4bfa0;
+      background: #fff;
+      color: var(--primary);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fdf8ef;
+      border-color: var(--primary);
+    }
+    .search-box {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #d4bfa0;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    /* Today's Banner */
+    .today-banner {
+      margin: 12px 12px 0;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, #fff5e1, #fde8c8);
+      border: 1.5px solid var(--gold);
+      border-radius: 12px;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    /* Cards Grid */
+    .bday-list {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+      gap: 12px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .bday-card {
+      background: var(--card-bg);
+      border: 1.5px solid #e6d3b3;
+      border-top: 4px solid var(--gold);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 3px 10px rgba(107, 45, 27, 0.08);
+      position: relative;
+    }
+    .bday-card.is-today {
+      border-top-color: #d97706;
+      background: #fffdf7;
+    }
+    .date-pill {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 0.74rem;
+      background: #f3e6d0;
+      color: var(--primary);
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+    .bday-card.is-today .date-pill {
+      background: #d97706;
+      color: #fff;
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .person-photo {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2.5px solid var(--gold);
+      background: #f3e6d0;
+      flex-shrink: 0;
+    }
+    .person-info h3 { font-size: 1.04rem; color: var(--primary); margin-bottom: 3px; padding-right: 65px; }
+    .person-info p { font-size: 0.84rem; color: var(--text-muted); margin-bottom: 2px; }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed #e6d3b3;
+    }
+    .btn {
+      flex: 1;
+      padding: 9px 8px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-wa { background: var(--wa-green); color: #fff; }
+    .btn-card { background: var(--primary); color: #fdf8ef; }
+    .btn-del { background: var(--danger); color: #fff; flex: 0.3; }
+
+    /* Floating Add Button */
+    .fab-add {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: #fdf8ef;
+      border: 2px solid var(--gold);
+      padding: 12px 18px;
+      border-radius: 30px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      cursor: pointer;
+      z-index: 90;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      border-radius: 14px;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-box h2 { font-size: 1.1rem; color: var(--primary); margin-bottom: 12px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-cancel { background: #e0e0e0; color: #333; }
+    .btn-save { background: var(--primary); color: #fdf8ef; }
+
+    .empty-msg { text-align: center; padding: 45px 20px; color: var(--text-muted); grid-column: 1 / -1; line-height: 1.6; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="bday-header">
+    <div class="header-top">
+      <div class="header-left">
+        <a href="index.html" class="back-btn" aria-label="પાછા જાઓ">←</a>
+        <h1>🎂 આજના જન્મદિવસ</h1>
+      </div>
+      <button id="adminToggleBtn" class="admin-toggle" onclick="toggleAdminMode()">Admin: OFF</button>
+    </div>
+  </header>
+
+  <!-- Tabs & Search -->
+  <div class="filter-wrap">
+    <div class="tab-row">
+      <button id="tabToday" class="tab-btn active" onclick="switchTab('today')">🎉 આજે (<span id="cntToday">0</span>)</button>
+      <button id="tabUpcoming" class="tab-btn" onclick="switchTab('upcoming')">📅 આવનારા</button>
+      <button id="tabAll" class="tab-btn" onclick="switchTab('all')">📋 બધા</button>
+    </div>
+    <input type="text" id="searchInput" class="search-box" placeholder="નામ કે ગામ શોધો..." oninput="renderBirthdays()">
+  </div>
+
+  <div id="todayBanner" class="today-banner" style="display:none;"></div>
+
+  <!-- Birthday Cards List -->
+  <div id="bdayList" class="bday-list">
+    <div class="empty-msg">માહિતી લોડ થઈ રહી છે...</div>
+  </div>
+
+  <!-- Floating Add Button -->
+  <button class="fab-add" onclick="openModal()">+ જન્મદિવસ ઉમેરો</button>
+
+  <!-- Add Birthday Modal -->
+  <div id="addModal" class="modal-overlay">
+    <div class="modal-box">
+      <h2>🎂 જન્મદિવસની નોંધણી કરો</h2>
+      <form id="bdayForm" onsubmit="submitBirthday(event)">
+        <div class="form-group">
+          <label>પૂરું નામ *</label>
+          <input type="text" id="bName" required placeholder="દા.ત. વિનયભાઈ કરશનભાઈ પરમાર">
+        </div>
+        <div class="form-group">
+          <label>જન્મ તારીખ *</label>
+          <input type="date" id="bDate" required>
+        </div>
+        <div class="form-group">
+          <label>ગામ / શહેર *</label>
+          <input type="text" id="bVillage" required placeholder="દા.ત. ટડાવ / ભાવનગર">
+        </div>
+        <div class="form-group">
+          <label>મોબાઇલ નંબર (વૈકલ્પિક - સીધી શુભેચ્છા માટે)</label>
+          <input type="tel" id="bPhone" maxlength="10" placeholder="દા.ત. 9876543210">
+        </div>
+        <div class="form-group">
+          <label>ફોટો (વૈકલ્પિક)</label>
+          <input type="file" id="bPhoto" accept="image/*">
+        </div>
+        <div class="modal-btns">
+          <button type="button" class="btn btn-cancel" onclick="closeModal()">રદ કરો</button>
+          <button type="submit" id="saveBdayBtn" class="btn btn-save">સેવ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hidden Canvas for Birthday Wishes Card -->
+  <canvas id="bdayCanvas" width="800" height="1000" style="display:none;"></canvas>
+
+  <!-- Firebase Scripts -->
+  <script src="firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
+          firebase.initializeApp(firebaseConfig);
+        }
+        if (firebase.apps.length) {
+          db = firebase.firestore();
+        }
+      }
+    } catch (e) {
+      console.warn('Firebase fallback to localStorage:', e);
+    }
+
+    let birthdays = JSON.parse(localStorage.getItem('wadbook_birthdays')) || [];
+    let currentTab = 'today';
+    let isAdmin = false;
+
+    const guMonths = ['જાન્યુઆરી','ફેબ્રુઆરી','માર્ચ','એપ્રિલ','મે','જૂન','જુલાઈ','ઓગસ્ટ','સપ્ટેમ્બર','ઓક્ટોબર','નવેમ્બર','ડિસેમ્બર'];
+
+    if (db) {
+      db.collection('wadbook_birthdays').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+        const list = [];
+        snapshot.forEach(doc => {
+          list.push({ id: doc.id, ...doc.data() });
+        });
+        birthdays = list;
+        localStorage.setItem('wadbook_birthdays', JSON.stringify(birthdays));
+        renderBirthdays();
+      }, err => {
+        console.warn('Firestore error:', err);
+        renderBirthdays();
+      });
+    } else {
+      renderBirthdays();
+    }
+
+    function toggleAdminMode() {
+      isAdmin = !isAdmin;
+      const btn = document.getElementById('adminToggleBtn');
+      btn.textContent = isAdmin ? 'Admin: ON' : 'Admin: OFF';
+      btn.classList.toggle('active', isAdmin);
+      renderBirthdays();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabToday').classList.toggle('active', tab === 'today');
+      document.getElementById('tabUpcoming').classList.toggle('active', tab === 'upcoming');
+      document.getElementById('tabAll').classList.toggle('active', tab === 'all');
+      renderBirthdays();
+    }
+
+    function getDaysUntil(dobStr) {
+      if (!dobStr) return 999;
+      const parts = dobStr.split('-');
+      if (parts.length !== 3) return 999;
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let next = new Date(now.getFullYear(), m, d);
+      if (next < today) next = new Date(now.getFullYear() + 1, m, d);
+      return Math.round((next - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDobLabel(dobStr) {
+      if (!dobStr) return '';
+      const parts = dobStr.split('-');
+      if (parts.length !== 3) return dobStr;
+      const d = parseInt(parts[2], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      return `${d} ${guMonths[m] || ''}`;
+    }
+
+    function renderBirthdays() {
+      const listEl = document.getElementById('bdayList');
+      const bannerEl = document.getElementById('todayBanner');
+      const q = document.getElementById('searchInput').value.toLowerCase();
+
+      const enriched = birthdays.map(b => ({
+        ...b,
+        daysUntil: getDaysUntil(b.dob)
+      })).sort((a, b) => a.daysUntil - b.daysUntil);
+
+      const todayList = enriched.filter(b => b.daysUntil === 0);
+      document.getElementById('cntToday').textContent = todayList.length;
+
+      if (todayList.length > 0) {
+        bannerEl.style.display = 'block';
+        bannerEl.textContent = `🎉 આજે સમાજના ${todayList.length} સભ્યોનો જન્મદિવસ છે! શુભેચ્છા પાઠવો.`;
+      } else {
+        bannerEl.style.display = 'none';
+      }
+
+      const filtered = enriched.filter(b => {
+        if (currentTab === 'today' && b.daysUntil !== 0) return false;
+        if (currentTab === 'upcoming' && (b.daysUntil === 0 || b.daysUntil > 30)) return false;
+        if (q) {
+          const txt = `${b.name} ${b.village || ''}`.toLowerCase();
+          if (!txt.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const msg = currentTab === 'today'
+          ? 'આજે કોઈ સભ્યનો જન્મદિવસ નોંધાયેલ નથી.<br>ઉપર <b>"આવનારા"</b> અથવા <b>"બધા"</b> ટેબ જુઓ, કે નીચેથી તમારો જન્મદિવસ ઉમેરો.'
+          : 'કોઈ જન્મદિવસની માહિતી મળી નથી.<br>નીચે <b>"+ જન્મદિવસ ઉમેરો"</b> પર ક્લિક કરીને ઉમેરો.';
+        listEl.innerHTML = `<div class="empty-msg">${msg}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(b => {
+        const isToday = b.daysUntil === 0;
+        const badgeText = isToday ? '🎂 આજે!' : (b.daysUntil === 1 ? 'કાલે' : formatDobLabel(b.dob));
+        const waText = encodeURIComponent(`🎂🎉 *જન્મદિવસની ખૂબ ખૂબ શુભેચ્છાઓ, ${b.name}!* 🎉🎂\n\nભગવાન તમને ઉત્તમ સ્વાસ્થ્ય, દીર્ઘાયુ અને જીવનમાં ખૂબ પ્રગતિ અર્પે તેવી હાર્દિક શુભેચ્છા.\n\n— *Wadbook પરિવાર*`);
+        const waUrl = b.phone ? `https://wa.me/91${b.phone}?text=${waText}` : `https://wa.me/?text=${waText}`;
+
+        return `
+        <div class="bday-card ${isToday ? 'is-today' : ''}">
+          <span class="date-pill">${badgeText}</span>
+          <div class="card-top">
+            <img class="person-photo" src="${b.photo || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(b.name) + '&background=f3e6d0&color=6b2d1b'}" alt="Photo">
+            <div class="person-info">
+              <h3>${b.name}</h3>
+              <p>📅 ${formatDobLabel(b.dob)}</p>
+              <p>📍 ગામ/શહેર: ${b.village || '-'}</p>
+            </div>
+          </div>
+          <div class="card-actions">
+            <a class="btn btn-wa" href="${waUrl}" target="_blank">💬 શુભેચ્છા મોકલો</a>
+            <button class="btn btn-card" onclick="downloadBirthdayCard('${b.id}')">🎂 શુભેચ્છા કાર્ડ</button>
+            ${isAdmin ? `<button class="btn btn-del" onclick="deleteBirthday('${b.id}')">🗑️</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function openModal() { document.getElementById('addModal').classList.add('open'); }
+    function closeModal() {
+      document.getElementById('addModal').classList.remove('open');
+      document.getElementById('bdayForm').reset();
+    }
+
+    function compressImage(file, maxSize, callback) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width, h = img.height;
+          if (w > h && w > maxSize) { h = h * (maxSize / w); w = maxSize; }
+          else if (h > maxSize) { w = w * (maxSize / h); h = maxSize; }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function submitBirthday(e) {
+      e.preventDefault();
+      const btn = document.getElementById('saveBdayBtn');
+      btn.disabled = true;
+      btn.textContent = 'સેવ થાય છે...';
+
+      const file = document.getElementById('bPhoto').files[0];
+
+      const saveEntry = async (photoBase64) => {
+        const entry = {
+          name: document.getElementById('bName').value.trim(),
+          dob: document.getElementById('bDate').value,
+          village: document.getElementById('bVillage').value.trim(),
+          phone: document.getElementById('bPhone').value.trim(),
+          photo: photoBase64,
+          createdAt: Date.now()
+        };
+
+        try {
+          if (db) {
+            await db.collection('wadbook_birthdays').add(entry);
+          } else {
+            entry.id = String(Date.now());
+            birthdays.unshift(entry);
+            localStorage.setItem('wadbook_birthdays', JSON.stringify(birthdays));
+            renderBirthdays();
+          }
+          closeModal();
+          alert('જન્મદિવસની માહિતી સફળતાપૂર્વક સેવ થઈ ગઈ! 🎂');
+        } catch (err) {
+          console.error(err);
+          alert('સેવ કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'સેવ કરો';
+        }
+      };
+
+      if (file) {
+        compressImage(file, 360, saveEntry);
+      } else {
+        saveEntry('');
+      }
+    }
+
+    async function deleteBirthday(id) {
+      if (!confirm('શું તમે આ એન્ટ્રી કાઢી નાખવા માંગો છો?')) return;
+      if (db) {
+        await db.collection('wadbook_birthdays').doc(String(id)).delete();
+      } else {
+        birthdays = birthdays.filter(b => String(b.id) !== String(id));
+        localStorage.setItem('wadbook_birthdays', JSON.stringify(birthdays));
+        renderBirthdays();
+      }
+    }
+
+    // Generate & Download Royal Birthday Wishes Card
+    function downloadBirthdayCard(id) {
+      const item = birthdays.find(b => String(b.id) === String(id));
+      if (!item) return;
+
+      const canvas = document.getElementById('bdayCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // Background
+      ctx.fillStyle = '#fdf8ef';
+      ctx.fillRect(0, 0, 800, 1000);
+
+      // Royal Border
+      ctx.strokeStyle = '#c8963e';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(25, 25, 750, 950);
+      ctx.strokeStyle = '#6b2d1b';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(45, 45, 710, 910);
+
+      // Top Title
+      ctx.fillStyle = '#6b2d1b';
+      ctx.font = 'bold 44px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🎂 જન્મદિવસની શુભેચ્છાઓ 🎂', 400, 130);
+
+      ctx.fillStyle = '#c8963e';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.fillText('✨ Happy Birthday ✨', 400, 185);
+
+      const drawTextAndExport = () => {
+        ctx.fillStyle = '#2c1e16';
+        ctx.font = 'bold 44px sans-serif';
+        ctx.fillText(item.name, 400, 565);
+
+        ctx.fillStyle = '#6e5c52';
+        ctx.font = '28px sans-serif';
+        ctx.fillText('ગામ / શહેર: ' + (item.village || '') + '  |  ' + formatDobLabel(item.dob), 400, 620);
+
+        // Wishes Box
+        ctx.fillStyle = '#6b2d1b';
+        ctx.fillRect(110, 670, 580, 120);
+        ctx.fillStyle = '#fdf8ef';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('ભગવાન તમને ઉત્તમ સ્વાસ્થ્ય, દીર્ઘાયુ', 400, 720);
+        ctx.fillText('અને જીવનમાં ખૂબ પ્રગતિ અર્પે તેવી શુભેચ્છા.', 400, 762);
+
+        // Footer Branding
+        ctx.fillStyle = '#c8963e';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('— Wadbook પરિવાર —', 400, 915);
+
+        const link = document.createElement('a');
+        link.download = `Birthday_${item.name}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      };
+
+      if (item.photo) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(400, 360, 135, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+          ctx.drawImage(img, 265, 225, 270, 270);
+          ctx.restore();
+          ctx.strokeStyle = '#c8963e';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.arc(400, 360, 135, 0, Math.PI * 2);
+          ctx.stroke();
+          drawTextAndExport();
+        };
+        img.src = item.photo;
+      } else {
+        ctx.fillStyle = '#f3e6d0';
+        ctx.beginPath();
+        ctx.arc(400, 360, 115, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#6b2d1b';
+        ctx.font = '85px sans-serif';
+        ctx.fillText('🎂', 400, 392);
+        drawTextAndExport();
+      }
+    }
+  </script>
+</body>
+</html>

@@ -148,6 +148,13 @@
             <div style="font-size:11.5px;color:#7a4b32;font-weight:600;">કાર્યક્રમો, મીટિંગ અને મહત્વના સમાચાર</div>
           </div>
         </a>
+        <a href="birthday.html">
+          <span style="font-size:24px;">🎂</span>
+          <div>
+            <div style="font-weight:800;font-size:14.5px;color:#5c190d;">આજના જન્મદિવસ</div>
+            <div style="font-size:11.5px;color:#7a4b32;font-weight:600;">જન્મદિવસની શુભેચ્છા અને કાર્ડ મોકલો</div>
+          </div>
+        </a>
         <a href="blood.html">
           <span style="font-size:24px;">🩸</span>
           <div>
@@ -215,6 +222,15 @@
           </div>
         </a>`;
 
+      const birthdayHTML = `
+        <a id="wbBirthdayBtn" href="birthday.html">
+          <span style="font-size:24px;">🎂</span>
+          <div>
+            <div style="font-weight:800;font-size:14.5px;color:#5c190d;">આજના જન્મદિવસ</div>
+            <div style="font-size:11.5px;color:#7a4b32;font-weight:600;">જન્મદિવસની શુભેચ્છા અને કાર્ડ મોકલો</div>
+          </div>
+        </a>`;
+
       const bloodHTML = `
         <a id="wbBloodBtn" href="blood.html">
           <span style="font-size:24px;">🩸</span>
@@ -233,6 +249,9 @@
         }
         if (!document.getElementById('wbNoticeBtn') && !dl.textContent.includes('સમાજ સૂચના')) {
           dl.insertAdjacentHTML('beforeend', noticeHTML);
+        }
+        if (!document.getElementById('wbBirthdayBtn') && !dl.textContent.includes('આજના જન્મદિવસ')) {
+          dl.insertAdjacentHTML('beforeend', birthdayHTML);
         }
         if (!document.getElementById('wbBloodBtn') && !dl.textContent.includes('બ્લડ ડોનર')) {
           dl.insertAdjacentHTML('beforeend', bloodHTML);
