@@ -225,6 +225,75 @@
     .btn-cancel { background: #e0e0e0; color: #333; }
 
     .empty-msg { text-align: center; padding: 40px 20px; color: var(--text-muted); grid-column: 1 / -1; }
+  
+    /* Wadbook Profile Picker Box */
+    .wb-picker-box {
+      background: #fff8eb;
+      border: 1.5px solid #d4a347;
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .wb-picker-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #5c190d;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wb-picker-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #d4a347;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+    .wb-picker-results {
+      max-height: 170px;
+      overflow-y: auto;
+      margin-top: 6px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #e6d3b3;
+      display: none;
+    }
+    .wb-picker-results.open { display: block; }
+    .wb-picker-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #f5ebd6;
+      font-size: 0.86rem;
+    }
+    .wb-picker-item:last-child { border-bottom: none; }
+    .wb-picker-item:hover, .wb-picker-item:active { background: #fff5e1; }
+    .wb-picker-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid #c8963e;
+      background: #f3e6d0;
+      flex-shrink: 0;
+    }
+    .wb-picker-sub { font-size: 0.75rem; color: #6e5c52; }
+    .wb-selected-tag {
+      display: none;
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: #1b5e20;
+      background: #e8f5e9;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
   </style>
 </head>
 <body>
@@ -278,6 +347,14 @@
     <div class="modal-box">
       <h2>નવી શૈક્ષણિક સિદ્ધિ ઉમેરો</h2>
       <form id="siddhiForm" onsubmit="submitForm(event)">
+
+        <div class="wb-picker-box">
+          <div class="wb-picker-label">🌳 Wadbook માંથી પ્રોફાઈલ / સભ્ય પસંદ કરો</div>
+          <input type="text" id="wbPickerSearch" class="wb-picker-input" placeholder="નામ કે ગામ લખીને શોધો..." oninput="wbSearchProfiles()" onfocus="wbSearchProfiles()">
+          <div id="wbPickerResults" class="wb-picker-results"></div>
+          <div id="wbSelectedTag" class="wb-selected-tag"></div>
+        </div>
+
         <div class="form-group">
           <label>વિદ્યાર્થીનું પૂરું નામ *</label>
           <input type="text" id="fName" required placeholder="દા.ત. કાવ્યા વિનયભાઈ પરમાર">
@@ -479,7 +556,7 @@
       submitBtn.disabled = true;
       submitBtn.textContent = 'સેવ થાય છે...';
 
-      const file = document.getElementById('fPhoto').files[0];
+      const file = document.getElementById('fPhoto').files[0] || (window._wbPendingPhoto ? { _wbDataUrl: window._wbPendingPhoto } : null);
 
       const saveEntry = async (photoBase64) => {
         const newEntry = {
@@ -514,7 +591,10 @@
         }
       };
 
-      if (file) {
+      if (file && file._wbDataUrl) {
+        window._wbPendingPhoto = '';
+        saveEntry(file._wbDataUrl);
+      } else if (file) {
         compressImage(file, 360, saveEntry);
       } else {
         saveEntry('');
@@ -632,5 +712,187 @@
       }
     }
   </script>
+  <!-- Gujarati typing engine -->
+  <script src="gujarati-typing.js?v=16"></script>
+
+  <script>
+    (function() {
+      let wbProfilesCache = [];
+      let wbPickedPhoto = '';
+
+      function extractPeopleFromObj(obj, out, seen) {
+        if (!obj) return;
+        if (Array.isArray(obj)) {
+          obj.forEach(x => extractPeopleFromObj(x, out, seen));
+          return;
+        }
+        if (typeof obj === 'object') {
+          const name = (obj.name || obj.fullName || obj.title || '').toString().trim();
+          const photo = (obj.photo || obj.photoUrl || obj.avatar || obj.img || obj.image || '').toString().trim();
+          const village = (obj.village || obj.gam || obj.city || obj.place || '').toString().trim();
+          const father = (obj.father || obj.fatherName || obj.pita || '').toString().trim();
+          const phone = (obj.phone || obj.mobile || obj.contact || '').toString().replace(/[^0-9]/g, '').slice(-10);
+          const dob = (obj.dob || obj.birthDate || obj.birthday || '').toString().trim();
+
+          if (name && name.length > 1 && /[\u0A80-\u0AFFa-zA-Z]/.test(name)) {
+            const key = name + '|' + village + '|' + phone;
+            if (!seen.has(key)) {
+              seen.add(key);
+              out.push({ name, photo, village, father, phone, dob });
+            }
+          }
+
+          Object.keys(obj).forEach(k => {
+            if (typeof obj[k] === 'object' && obj[k] !== null) {
+              extractPeopleFromObj(obj[k], out, seen);
+            }
+          });
+        }
+      }
+
+      async function loadWadbookProfiles() {
+        const out = [];
+        const seen = new Set();
+
+        // 1. Scan localStorage for Wadbook profiles / members
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key || key.startsWith('wadbook_siddhi') || key.startsWith('wadbook_notices') || key.startsWith('wadbook_blood') || key.startsWith('wadbook_birthdays')) continue;
+            const raw = localStorage.getItem(key);
+            if (raw && (raw.startsWith('{') || raw.startsWith('['))) {
+              try {
+                const parsed = JSON.parse(raw);
+                extractPeopleFromObj(parsed, out, seen);
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
+
+        // 2. Also check Firebase Firestore collections if available
+        try {
+          if (typeof db !== 'undefined' && db) {
+            const cols = ['members', 'profiles', 'users', 'wad_members', 'family_members', 'people'];
+            for (const col of cols) {
+              try {
+                const snap = await db.collection(col).limit(200).get();
+                if (!snap.empty) {
+                  snap.forEach(doc => extractPeopleFromObj(doc.data(), out, seen));
+                }
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
+
+        wbProfilesCache = out;
+      }
+
+      window.wbSearchProfiles = async function() {
+        if (wbProfilesCache.length === 0) await loadWadbookProfiles();
+        const input = document.getElementById('wbPickerSearch');
+        const box = document.getElementById('wbPickerResults');
+        if (!input || !box) return;
+
+        const q = input.value.trim().toLowerCase();
+        const matches = wbProfilesCache.filter(p =>
+          p.name.toLowerCase().includes(q) || (p.village && p.village.toLowerCase().includes(q))
+        ).slice(0, 15);
+
+        if (matches.length === 0) {
+          box.innerHTML = `<div class="wb-picker-item"><div class="wb-picker-sub">કોઈ પ્રોફાઈલ મળી નથી — તમે નીચે સીધું નામ અને ફોટો ભરી શકો છો.</div></div>`;
+          box.classList.add('open');
+          return;
+        }
+
+        box.innerHTML = matches.map((p, idx) => {
+          const avatar = p.photo || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(p.name) + '&background=f3e6d0&color=6b2d1b');
+          return `
+            <div class="wb-picker-item" onclick="wbSelectProfile(${idx})">
+              <img class="wb-picker-avatar" src="${avatar}" alt="">
+              <div>
+                <div style="font-weight:700;color:#2c1e16;">${p.name}</div>
+                <div class="wb-picker-sub">${p.village ? 'ગામ/શહેર: ' + p.village : 'Wadbook પ્રોફાઈલ'}${p.phone ? ' • 📞 ' + p.phone : ''}</div>
+              </div>
+            </div>`;
+        }).join('');
+        window._wbLastMatches = matches;
+        box.classList.add('open');
+      };
+
+      window.wbSelectProfile = function(idx) {
+        const p = (window._wbLastMatches || [])[idx];
+        if (!p) return;
+
+        wbPickedPhoto = p.photo || '';
+        const tag = document.getElementById('wbSelectedTag');
+        const box = document.getElementById('wbPickerResults');
+        if (box) box.classList.remove('open');
+        if (tag) {
+          tag.style.display = 'block';
+          tag.textContent = '✓ પસંદ થયેલ પ્રોફાઈલ: ' + p.name + (wbPickedPhoto ? ' (ફોટો જોડાયેલ)' : '');
+        }
+
+        if ('siddhi' === 'siddhi') {
+          const nameEl = document.getElementById('fName');
+          const fatherEl = document.getElementById('fFather');
+          const villageEl = document.getElementById('fVillage');
+          if (nameEl) nameEl.value = p.name;
+          if (fatherEl && p.father) fatherEl.value = p.father;
+          if (villageEl && p.village) villageEl.value = p.village;
+        } else if ('siddhi' === 'blood') {
+          const nameEl = document.getElementById('dName');
+          const phoneEl = document.getElementById('dPhone');
+          const cityEl = document.getElementById('dCity');
+          const villageEl = document.getElementById('dVillage');
+          if (nameEl) nameEl.value = p.name;
+          if (phoneEl && p.phone) phoneEl.value = p.phone;
+          if (cityEl && p.village) cityEl.value = p.village;
+          if (villageEl && p.village) villageEl.value = p.village;
+        } else if ('siddhi' === 'birthday') {
+          const nameEl = document.getElementById('bName');
+          const dobEl = document.getElementById('bDate');
+          const villageEl = document.getElementById('bVillage');
+          const phoneEl = document.getElementById('bPhone');
+          if (nameEl) nameEl.value = p.name;
+          if (dobEl && p.dob) dobEl.value = p.dob;
+          if (villageEl && p.village) villageEl.value = p.village;
+          if (phoneEl && p.phone) phoneEl.value = p.phone;
+        }
+      };
+
+      // Attach to form submit so picked profile photo is used when no new file is uploaded
+      document.addEventListener('DOMContentLoaded', function() {
+        loadWadbookProfiles();
+        const formId = 'siddhi' === 'siddhi' ? 'siddhiForm' : ('siddhi' === 'blood' ? 'donorForm' : 'bdayForm');
+        const fileId = 'siddhi' === 'siddhi' ? 'fPhoto' : ('siddhi' === 'blood' ? null : 'bPhoto');
+        const form = document.getElementById(formId);
+        if (form) {
+          form.addEventListener('submit', function() {
+            if (fileId && wbPickedPhoto) {
+              const fileInput = document.getElementById(fileId);
+              if (fileInput && (!fileInput.files || fileInput.files.length === 0)) {
+                window._wbPendingPhoto = wbPickedPhoto;
+              }
+            }
+          }, true);
+        }
+      });
+
+      // Patch FileReader / image fallback for picked photo when file input is empty
+      const origCompress = window.compressImage;
+      if (typeof origCompress === 'function') {
+        window.compressImage = function(file, maxSize, cb) {
+          if (!file && window._wbPendingPhoto) {
+            const p = window._wbPendingPhoto;
+            window._wbPendingPhoto = '';
+            cb(p);
+            return;
+          }
+          origCompress(file, maxSize, cb);
+        };
+      }
+    })();
+  </script>
+
 </body>
 </html>
