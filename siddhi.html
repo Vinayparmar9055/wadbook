@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ - Wadbook</title>
+  <style>
+    :root {
+      --bg-cream: #fdf8ef;
+      --card-bg: #ffffff;
+      --primary: #6b2d1b;      /* Wadbook royal brown/maroon */
+      --gold: #c8963e;         /* Royal gold border */
+      --text-dark: #2c1e16;
+      --text-muted: #6e5c52;
+      --success: #1e7e34;
+      --danger: #c82333;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Gujarati', sans-serif, system-ui; }
+    body { background: var(--bg-cream); color: var(--text-dark); padding-bottom: 80px; }
+
+    /* Header */
+    .siddhi-header {
+      background: linear-gradient(135deg, var(--primary), #8c3d25);
+      color: #fdf8ef;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; }
+    .header-top h1 { font-size: 1.15rem; font-weight: 700; }
+    .admin-toggle {
+      font-size: 0.75rem;
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.4);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    .admin-toggle.active { background: var(--gold); color: #2c1e16; font-weight: bold; }
+
+    /* Filters */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      background: #f5ebd6;
+      border-bottom: 1px solid #e2d2b5;
+      flex-wrap: wrap;
+    }
+    .filter-bar input, .filter-bar select {
+      flex: 1;
+      min-width: 100px;
+      padding: 8px 10px;
+      border: 1px solid #d4bfa0;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    /* Tabs for Admin */
+    .admin-tabs {
+      display: none;
+      gap: 8px;
+      padding: 10px 12px 0;
+    }
+    .admin-tabs.show { display: flex; }
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid var(--primary);
+      background: #fff;
+      color: var(--primary);
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+
+    /* Cards Grid */
+    .cards-container {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .student-card {
+      background: var(--card-bg);
+      border: 1.5px solid #e6d3b3;
+      border-top: 4px solid var(--gold);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 3px 10px rgba(107, 45, 27, 0.08);
+      position: relative;
+    }
+    .card-top { display: flex; gap: 12px; align-items: center; }
+    .student-photo {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2.5px solid var(--gold);
+      background: #f0e4ce;
+      flex-shrink: 0;
+    }
+    .student-info h3 { font-size: 1.05rem; color: var(--primary); margin-bottom: 3px; }
+    .student-info p { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 2px; }
+
+    .result-badge {
+      display: inline-block;
+      margin-top: 8px;
+      background: #fff5e1;
+      border: 1px solid var(--gold);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .year-tag {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 0.75rem;
+      background: #f3e6d0;
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed #e6d3b3;
+    }
+    .btn {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-card { background: var(--primary); color: #fdf8ef; }
+    .btn-approve { background: var(--success); color: #fff; }
+    .btn-reject { background: var(--danger); color: #fff; }
+
+    /* Floating Add Button */
+    .fab-add {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: #fdf8ef;
+      border: 2px solid var(--gold);
+      padding: 12px 18px;
+      border-radius: 30px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      cursor: pointer;
+      z-index: 90;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      border-radius: 14px;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-box h2 { font-size: 1.1rem; color: var(--primary); margin-bottom: 12px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-cancel { background: #e0e0e0; color: #333; }
+
+    .empty-msg { text-align: center; padding: 40px 20px; color: var(--text-muted); grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="siddhi-header">
+    <div class="header-top">
+      <h1>🎓 વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ</h1>
+      <!-- Aa button fakt testing mate che; Wadbook ma actual Admin role sathe jodi devu -->
+      <button id="adminToggleBtn" class="admin-toggle" onclick="toggleAdminMode()">Admin: OFF</button>
+    </div>
+  </header>
+
+  <!-- Filters -->
+  <div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="નામ કે ગામ શોધો..." oninput="renderCards()">
+    <select id="stdFilter" onchange="renderCards()">
+      <option value="">બધા ધોરણ</option>
+      <option value="ધોરણ 10">ધોરણ 10</option>
+      <option value="ધોરણ 12">ધોરણ 12</option>
+      <option value="ગ્રેજ્યુએટ">ગ્રેજ્યુએટ</option>
+      <option value="પોસ્ટ ગ્રેજ્યુએટ">પોસ્ટ ગ્રેજ્યુએટ</option>
+      <option value="સરકારી નોકરી / અન્ય">સરકારી નોકરી / અન્ય</option>
+    </select>
+    <select id="yearFilter" onchange="renderCards()">
+      <option value="">બધા વર્ષ</option>
+      <option value="2026">2026</option>
+      <option value="2025">2025</option>
+      <option value="2024">2024</option>
+    </select>
+  </div>
+
+  <!-- Admin Approval Tabs -->
+  <div id="adminTabs" class="admin-tabs">
+    <button id="tabApproved" class="tab-btn active" onclick="switchTab('approved')">મંજૂર થયેલ (Live)</button>
+    <button id="tabPending" class="tab-btn" onclick="switchTab('pending')">મંજૂરી બાકી (<span id="pendingCount">0</span>)</button>
+  </div>
+
+  <!-- Student Cards List -->
+  <div id="cardsContainer" class="cards-container"></div>
+
+  <!-- Add New Button -->
+  <button class="fab-add" onclick="openModal()">+ સિદ્ધિ ઉમેરો</button>
+
+  <!-- Add Achievement Modal -->
+  <div id="addModal" class="modal-overlay">
+    <div class="modal-box">
+      <h2>નવી શૈક્ષણિક સિદ્ધિ ઉમેરો</h2>
+      <form id="siddhiForm" onsubmit="submitForm(event)">
+        <div class="form-group">
+          <label>વિદ્યાર્થીનું પૂરું નામ *</label>
+          <input type="text" id="fName" required placeholder="દા.ત. કાવ્યા વિનયભાઈ પરમાર">
+        </div>
+        <div class="form-group">
+          <label>પિતાનું નામ *</label>
+          <input type="text" id="fFather" required placeholder="દા.ત. વિનયભાઈ પરમાર">
+        </div>
+        <div class="form-group">
+          <label>ગામ / શહેર *</label>
+          <input type="text" id="fVillage" required placeholder="દા.ત. ભાવનગર">
+        </div>
+        <div class="form-group">
+          <label>ધોરણ / ડિગ્રી *</label>
+          <select id="fStd" required>
+            <option value="ધોરણ 10">ધોરણ 10</option>
+            <option value="ધોરણ 12">ધોરણ 12</option>
+            <option value="ગ્રેજ્યુએટ">ગ્રેજ્યુએટ</option>
+            <option value="પોસ્ટ ગ્રેજ્યુએટ">પોસ્ટ ગ્રેજ્યુએટ</option>
+            <option value="સરકારી નોકરી / અન્ય">સરકારી નોકરી / અન્ય</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>પરિણામ (ટકાવારી / ગ્રેડ / સિદ્ધિ) *</label>
+          <input type="text" id="fResult" required placeholder="દા.ત. 92.50% (A1 Grade)">
+        </div>
+        <div class="form-group">
+          <label>વર્ષ *</label>
+          <select id="fYear" required>
+            <option value="2026">2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>વિદ્યાર્થીનો ફોટો (વૈકલ્પિક)</label>
+          <input type="file" id="fPhoto" accept="image/*">
+        </div>
+        <div class="modal-btns">
+          <button type="button" class="btn btn-cancel" onclick="closeModal()">રદ કરો</button>
+          <button type="submit" class="btn btn-card">સબમિટ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hidden Canvas for Abhinandan Card Generation -->
+  <canvas id="cardCanvas" width="800" height="1000" style="display:none;"></canvas>
+
+  <script>
+    // Sample initial data (Wadbook ma aa Firebase / Database mathi aavshe)
+    const defaultData = [
+      {
+        id: 1,
+        name: "આરવ રમેશભાઈ પટેલ",
+        father: "રમેશભાઈ પટેલ",
+        village: "ભાવનગર",
+        std: "ધોરણ 10",
+        result: "94.20% (A1)",
+        year: "2026",
+        photo: "",
+        status: "approved"
+      }
+    ];
+
+    let achievements = JSON.parse(localStorage.getItem('wadbook_siddhi')) || defaultData;
+    let isAdmin = false;
+    let currentTab = 'approved';
+
+    function saveData() {
+      localStorage.setItem('wadbook_siddhi', JSON.stringify(achievements));
+    }
+
+    function toggleAdminMode() {
+      isAdmin = !isAdmin;
+      const btn = document.getElementById('adminToggleBtn');
+      const tabs = document.getElementById('adminTabs');
+      btn.textContent = isAdmin ? 'Admin: ON' : 'Admin: OFF';
+      btn.classList.toggle('active', isAdmin);
+      tabs.classList.toggle('show', isAdmin);
+      if (!isAdmin) currentTab = 'approved';
+      renderCards();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabApproved').classList.toggle('active', tab === 'approved');
+      document.getElementById('tabPending').classList.toggle('active', tab === 'pending');
+      renderCards();
+    }
+
+    function renderCards() {
+      const container = document.getElementById('cardsContainer');
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const std = document.getElementById('stdFilter').value;
+      const year = document.getElementById('yearFilter').value;
+
+      // Update pending count
+      const pendingCount = achievements.filter(a => a.status === 'pending').length;
+      document.getElementById('pendingCount').textContent = pendingCount;
+
+      const filtered = achievements.filter(item => {
+        if (item.status !== currentTab) return false;
+        if (std && item.std !== std) return false;
+        if (year && item.year !== year) return false;
+        if (search && !item.name.toLowerCase().includes(search) && !item.village.toLowerCase().includes(search)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-msg">કોઈ માહિતી મળી નથી.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => `
+        <div class="student-card">
+          <span class="year-tag">${item.year}</span>
+          <div class="card-top">
+            <img class="student-photo" src="${item.photo || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.name) + '&background=f3e6d0&color=6b2d1b'}" alt="Photo">
+            <div class="student-info">
+              <h3>${item.name}</h3>
+              <p>પિતા: ${item.father}</p>
+              <p>ગામ: ${item.village}</p>
+            </div>
+          </div>
+          <div class="result-badge">${item.std} — ${item.result}</div>
+          <div class="card-actions">
+            ${item.status === 'approved' ? `
+              <button class="btn btn-card" onclick="downloadAbhinandanCard(${item.id})">🎉 અભિનંદન કાર્ડ</button>
+            ` : ''}
+            ${isAdmin && item.status === 'pending' ? `
+              <button class="btn btn-approve" onclick="updateStatus(${item.id}, 'approved')">✓ મંજૂર કરો</button>
+              <button class="btn btn-reject" onclick="deleteEntry(${item.id})">✕ રદ કરો</button>
+            ` : ''}
+            ${isAdmin && item.status === 'approved' ? `
+              <button class="btn btn-reject" style="flex:0.4;" onclick="deleteEntry(${item.id})">🗑️</button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openModal() { document.getElementById('addModal').classList.add('open'); }
+    function closeModal() {
+      document.getElementById('addModal').classList.remove('open');
+      document.getElementById('siddhiForm').reset();
+    }
+
+    function submitForm(e) {
+      e.preventDefault();
+      const fileInput = document.getElementById('fPhoto');
+      const file = fileInput.files[0];
+
+      const saveEntry = (photoBase64) => {
+        const newEntry = {
+          id: Date.now(),
+          name: document.getElementById('fName').value.trim(),
+          father: document.getElementById('fFather').value.trim(),
+          village: document.getElementById('fVillage').value.trim(),
+          std: document.getElementById('fStd').value,
+          result: document.getElementById('fResult').value.trim(),
+          year: document.getElementById('fYear').value,
+          photo: photoBase64,
+          status: isAdmin ? 'approved' : 'pending' // Admin direct approve thay, user pending ma jay
+        };
+        achievements.unshift(newEntry);
+        saveData();
+        closeModal();
+        renderCards();
+        alert(isAdmin ? 'સિદ્ધિ સફળતાપૂર્વક ઉમેરાઈ ગઈ!' : 'તમારી માહિતી મોકલાઈ ગઈ છે. એડમિન મંજૂરી બાદ અહીં દેખાશે.');
+      };
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => saveEntry(reader.result);
+        reader.readAsDataURL(file);
+      } else {
+        saveEntry('');
+      }
+    }
+
+    function updateStatus(id, status) {
+      const idx = achievements.findIndex(a => a.id === id);
+      if (idx !== -1) {
+        achievements[idx].status = status;
+        saveData();
+        renderCards();
+      }
+    }
+
+    function deleteEntry(id) {
+      if (confirm('શું તમે આ એન્ટ્રી કાઢી નાખવા માંગો છો?')) {
+        achievements = achievements.filter(a => a.id !== id);
+        saveData();
+        renderCards();
+      }
+    }
+
+    // Generate & Download Abhinandan Card Image
+    function downloadAbhinandanCard(id) {
+      const item = achievements.find(a => a.id === id);
+      if (!item) return;
+
+      const canvas = document.getElementById('cardCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // Background
+      ctx.fillStyle = '#fdf8ef';
+      ctx.fillRect(0, 0, 800, 1000);
+
+      // Royal Border
+      ctx.strokeStyle = '#c8963e';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(25, 25, 750, 950);
+      ctx.strokeStyle = '#6b2d1b';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(45, 45, 710, 910);
+
+      // Top Title
+      ctx.fillStyle = '#6b2d1b';
+      ctx.font = 'bold 46px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🎉 ખૂબ ખૂબ અભિનંદન 🎉', 400, 130);
+
+      ctx.fillStyle = '#c8963e';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.fillText('વિદ્યાર્થી શૈક્ષણિક સિદ્ધિઓ - ' + item.year, 400, 185);
+
+      const drawTextAndExport = () => {
+        ctx.fillStyle = '#2c1e16';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.fillText(item.name, 400, 560);
+
+        ctx.fillStyle = '#6e5c52';
+        ctx.font = '28px sans-serif';
+        ctx.fillText('પિતા: ' + item.father + '  |  ગામ: ' + item.village, 400, 615);
+
+        // Result Box
+        ctx.fillStyle = '#6b2d1b';
+        ctx.fillRect(150, 665, 500, 90);
+        ctx.fillStyle = '#fdf8ef';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillText(item.std + ' : ' + item.result, 400, 722);
+
+        // Wishes
+        ctx.fillStyle = '#2c1e16';
+        ctx.font = '26px sans-serif';
+        ctx.fillText('આપની આ ઉજ્જવળ સફળતા બદલ સમગ્ર સમાજ તરફથી', 400, 825);
+        ctx.fillText('હાર્દિક શુભેચ્છાઓ અને ઉજ્જવળ ભવિષ્યની કામના.', 400, 865);
+
+        // Footer Branding
+        ctx.fillStyle = '#c8963e';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('— Wadbook પરિવાર —', 400, 930);
+
+        // Download image
+        const link = document.createElement('a');
+        link.download = `Abhinandan_${item.name}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      };
+
+      // Draw circular photo if available
+      if (item.photo) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(400, 360, 130, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+          ctx.drawImage(img, 270, 230, 260, 260);
+          ctx.restore();
+          ctx.strokeStyle = '#c8963e';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.arc(400, 360, 130, 0, Math.PI * 2);
+          ctx.stroke();
+          drawTextAndExport();
+        };
+        img.src = item.photo;
+      } else {
+        ctx.fillStyle = '#f3e6d0';
+        ctx.beginPath();
+        ctx.arc(400, 360, 110, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#6b2d1b';
+        ctx.font = '80px sans-serif';
+        ctx.fillText('🎓', 400, 390);
+        drawTextAndExport();
+      }
+    }
+
+    // Initial render
+    renderCards();
+  </script>
+</body>
+</html>
