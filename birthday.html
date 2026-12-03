@@ -721,6 +721,13 @@
       let wbProfilesCache = [];
       let wbPickedPhoto = '';
       let wbIsLoading = false;
+function normGuj(s) {
+        return String(s || '')
+          .toLowerCase()
+          .replace(/\u0abf/g, '\u0ac0')
+          .replace(/\u0ac1/g, '\u0ac2')
+          .trim();
+      }
 
       function looksLikePersonOrVad(obj) {
         if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
