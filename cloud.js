@@ -66,7 +66,7 @@
     }
     window.__wbNoAuto = true;
     await auth.signOut();
-    [K, K + "-prev", HK, LS, UK, AK, "wadbook-last-backup"].forEach(function (k) {
+    [K, K + "-prev", HK, LS, UK, AK, "wadbook-last-backup", "wadbook-vad-data", "wadbook-vad-mode", "wadbook-vad-sig", "wadbook-vad-hash", "wadbook-vad-optout", "wadbook-vad-code"].forEach(function (k) {
       try { localStorage.removeItem(k); } catch (e) {}
     });
     // phone ma pan saaf (memory ma junu data na rahe)
@@ -80,6 +80,7 @@
 
   window.cloudUpload = async function () {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
+    if (window.wbMemberMode) { toast("વડ-સભ્ય મોડમાં તમારો પોતાનો ડેટા સેવ થતો નથી"); return; }
     if (!confirm("તમારો બધો ડેટા (" + gu(D.ps.length) + " સભ્યો) ઓનલાઈન સેવ કરવો છે?")) return;
     return doUpload();
   };
@@ -131,6 +132,7 @@
 
   window.cloudRestore = async function () {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
+    if (window.wbMemberMode) { toast("પહેલા વડ-મોડ માંથી બહાર નીકળો"); return; }
     try {
       var base = db.collection("users").doc(user.uid);
       var res = await Promise.all([base.collection("people").get(), base.collection("meta").doc("main").get()]);
@@ -198,6 +200,7 @@
   };
 
   async function run() {
+    if (window.wbMemberMode) return true;
     if (!autoOn()) return false;
     if (busy) { pending = true; return false; }
     busy = true;
@@ -281,10 +284,12 @@
       var d = await db.collection("users").doc(user.uid).collection("meta").doc("vad").get();
       myVad = d.exists ? d.data() : null;
     } catch (e) { myVad = null; }
-    if (myVad) { await loadPending(); myReq = null; } else { await loadMyReq(); pendingCount = 0; }
+    memberLinked = false;
+    if (myVad) { await loadPending(); myReq = null; } else { await loadMyReq(); pendingCount = 0; if (myReq && myReq.status === "approved") await loadMemberData(); }
     vadLoaded = true;
     var cd = myVad ? myVad.code : ((myReq && myReq.status === "approved") ? myReq.code : "");
     lset("wadbook-vad-code", cd);
+    if (myVad) publishVad();
     if (pendingCount > 0) toast("🔔 " + pendingCount + " નવી વિનંતી છે. મેનૂ માં એડમિન પેનલ જુઓ");
     refreshSettings();
   }
@@ -430,6 +435,161 @@
     } catch (e) { alert("રદ થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
   };
 
+  // ================= Bhag 2: shared vad data =================
+  var memberLinked = false, VH = "wadbook-vad-hash", pubTimer = null, pubBusy = false;
+
+  // ---- admin: tree vad ma publish ----
+  async function publishVad() {
+    if (!user || !myVad || pubBusy || window.wbMemberMode) return;
+    if (!D.ps || !D.ps.length) return;
+    pubBusy = true;
+    try {
+      var base = db.collection("vads").doc(myVad.code);
+      var col = base.collection("people");
+      var old = {}; try { old = JSON.parse(lget(VH) || "{}"); } catch (e) { old = {}; }
+      var snap = snapshot();
+      var ops = [];
+      Object.keys(snap.items).forEach(function (id) {
+        if (old[id] !== snap.cur[id]) ops.push(["set", id, JSON.parse(snap.items[id])]);
+      });
+      Object.keys(old).forEach(function (id) {
+        if (id !== "__meta" && snap.cur[id] === undefined) ops.push(["del", id]);
+      });
+      for (var k = 0; k < ops.length; k += 20) {
+        var b = db.batch();
+        ops.slice(k, k + 20).forEach(function (o) {
+          var r = col.doc(o[1]);
+          if (o[0] === "set") b.set(r, o[2]); else b.delete(r);
+        });
+        await b.commit();
+      }
+      if (old.__meta !== snap.cur.__meta || ops.length) {
+        await base.collection("meta").doc("tree").set({ ja: D.ja || "", wadCover: D.wadCover || "", adminMe: D.me == null ? null : D.me, updatedAt: new Date().toISOString() });
+      }
+      lset(VH, JSON.stringify(snap.cur));
+    } catch (e) { /* next time */ }
+    pubBusy = false;
+  }
+  function schedulePublish() {
+    if (window.wbMemberMode || !myVad) return;
+    clearTimeout(pubTimer);
+    pubTimer = setTimeout(publishVad, 5000);
+  }
+  var _origAuto = window.cloudAutoSave;
+  window.cloudAutoSave = function () { if (_origAuto) _origAuto(); schedulePublish(); };
+
+  // ---- member: admin no vad data lavo ----
+  async function loadMemberData() {
+    if (lget("wadbook-vad-optout") === "1") return;
+    var code = myReq.code;
+    var mem = await db.collection("vads").doc(code).collection("members").doc(user.uid).get();
+    if (!mem.exists || !mem.data().personId) return;
+    var base = db.collection("vads").doc(code);
+    var res = await Promise.all([base.collection("people").get(), base.collection("meta").doc("tree").get()]);
+    var ps = []; res[0].forEach(function (d) { ps.push(d.data()); });
+    if (!ps.length) return;
+    var mp = ps.filter(function (p) { return String(p.id) === String(mem.data().personId); })[0];
+    if (!mp) return;
+    var meta = res[1].exists ? res[1].data() : {};
+    ps.sort(function (x, y) { return x.id - y.id; });
+    var nd = { ps: ps, me: mp.id, ja: meta.ja || "", wadCover: meta.wadCover || "" };
+    memberLinked = true;
+    var sig = hash(JSON.stringify(nd));
+    var changed = lget("wadbook-vad-sig") !== sig || lget("wadbook-vad-mode") !== code || !window.wbMemberMode;
+    if (changed) {
+      lset("wadbook-vad-data", JSON.stringify(nd));
+      lset("wadbook-vad-sig", sig);
+      lset("wadbook-vad-mode", code);
+      var done = false; try { done = sessionStorage.getItem("wb-vad-reloaded") === "1"; } catch (e) {}
+      if (!done) {
+        try { sessionStorage.setItem("wb-vad-reloaded", "1"); } catch (e) {}
+        toast("🌳 વડનો ડેટા આવી રહ્યો છે...");
+        setTimeout(function () { location.reload(); }, 600);
+      }
+    }
+  }
+
+  var mTimer = null;
+  window.wbMemberSave = function () {
+    try { lset("wadbook-vad-data", JSON.stringify(D)); } catch (e) {}
+    clearTimeout(mTimer);
+    mTimer = setTimeout(pushMine, 1500);
+  };
+  async function pushMine() {
+    var code = lget("wadbook-vad-mode");
+    if (!user || !code) return;
+    var p = D.ps.filter(function (x) { return x.id == D.me; })[0];
+    if (!p) return;
+    try {
+      await db.collection("vads").doc(code).collection("people").doc(String(p.id)).set(clean(p));
+      toast("✓ તમારી પ્રોફાઇલ વડમાં સેવ થઈ");
+    } catch (e) { toast("સેવ થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
+  }
+
+  window.vadLeaveMode = function () {
+    if (!confirm("વડ-મોડ માંથી બહાર નીકળવું છે?\n\nતમારો પોતાનો ડેટા પાછો દેખાશે. વડ જોવા ફરી ચાલુ કરી શકો છો.")) return;
+    ["wadbook-vad-data", "wadbook-vad-mode", "wadbook-vad-sig"].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    lset("wadbook-vad-optout", "1");
+    location.reload();
+  };
+  window.vadEnterMode = function () {
+    try { localStorage.removeItem("wadbook-vad-optout"); sessionStorage.removeItem("wb-vad-reloaded"); } catch (e) {}
+    location.reload();
+  };
+
+  // ---- admin: sabhya ne potani profile sathe jodvo ----
+  function pickPerson(r, taken) {
+    return new Promise(function (resolve) {
+      var ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center";
+      var box = document.createElement("div");
+      box.style.cssText = "background:#fffaf3;border-radius:20px 20px 0 0;padding:16px;width:100%;max-width:560px;max-height:88vh;overflow:auto;color:#3b0a0e";
+      ov.appendChild(box);
+      function close(v) { if (ov.parentNode) ov.parentNode.removeChild(ov); resolve(v); }
+      var first = String(r.name || "").trim().split(/\s+/)[0] || "";
+      function score(p) {
+        var n = String(p.n || "").trim(), s = 0;
+        for (var i = 0; i < Math.min(n.length, first.length); i++) { if (n[i] === first[i]) s++; else break; }
+        if (r.village && p.gam && String(p.gam).indexOf(String(r.village).split(" ")[0]) >= 0) s += 2;
+        if (r.birthYear && String(p.yr || "") === String(r.birthYear)) s += 3;
+        return s;
+      }
+      var BTN = "display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:12px;border:1.5px solid #e7d8be;background:#fff;font-size:14.5px;font-weight:700;color:#3b0a0e";
+      function draw(filter) {
+        var f = String(filter || "").trim();
+        var arr = D.ps.slice();
+        if (f) arr = arr.filter(function (p) { return (pre(p) + full(p) + " " + (p.gam || "")).indexOf(f) >= 0; });
+        else arr.sort(function (x, y) { return score(y) - score(x); });
+        var h = "";
+        arr.slice(0, 30).forEach(function (p) {
+          var tk = taken[String(p.id)];
+          h += '<button data-p="' + esc(p.id) + '" style="' + BTN + '">' + esc(pre(p) + full(p)) +
+            '<div style="font-size:12px;color:#78716c;font-weight:700">' + [p.gam ? esc(p.gam) : "", p.yr ? esc(p.yr) : "", tk ? "⚠️ પહેલેથી જોડાયેલ" : ""].filter(Boolean).join(" • ") + '</div></button>';
+        });
+        if (!arr.length) h = '<div style="color:#78716c;font-weight:700;padding:8px 0">કોઈ નામ મળ્યું નથી.</div>';
+        box.querySelector("#pkList").innerHTML = h;
+        box.querySelectorAll("button[data-p]").forEach(function (b) {
+          b.onclick = function () {
+            var pid = b.getAttribute("data-p");
+            if (taken[pid] && !confirm("આ પ્રોફાઇલ બીજા સભ્ય સાથે જોડાયેલી છે. છતાં જોડવી છે?")) return;
+            close(pid);
+          };
+        });
+      }
+      box.innerHTML = '<div style="font-size:17px;font-weight:800">🔗 આ સભ્ય કોણ છે?</div>' +
+        '<div style="font-size:13px;color:#57534e;font-weight:700;margin:4px 0 8px">' + esc(r.name || "") + (r.village ? " • " + esc(r.village) : "") + (r.birthYear ? " • " + esc(r.birthYear) : "") + '</div>' +
+        '<input id="pkQ" placeholder="નામ શોધો..." style="width:100%;padding:10px;border-radius:10px;border:1.5px solid #fde68a;font-size:15px">' +
+        '<div id="pkList"></div>' +
+        '<button id="pkNone" style="' + BTN + ';border-color:#a8a29e">મારા tree માં નથી (હમણાં જોડ્યા વગર મંજૂર)</button>' +
+        '<button id="pkCancel" style="' + BTN + ';border-color:#dc2626;color:#dc2626">રદ કરો</button>';
+      document.body.appendChild(ov);
+      draw("");
+      box.querySelector("#pkQ").oninput = function (e) { draw(e.target.value); };
+      box.querySelector("#pkNone").onclick = function () { close(null); };
+      box.querySelector("#pkCancel").onclick = function () { close(false); };
+    });
+  }
+
   window.vadAdminPanel = async function () {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
     if (!myVad) { alert("એડમિન પેનલ ફક્ત વડના એડમિન માટે છે.\n\nપહેલા Settings માં 'મારા વડનો કોડ બનાવો' કરો."); return; }
@@ -442,22 +602,27 @@
     var CARD = "background:#fff;border:1.5px solid #e7d8be;border-radius:14px;padding:12px;margin:8px 0";
     var BG = "padding:9px 16px;border-radius:10px;border:0;font-weight:800;font-size:14px;color:#fff;background:#15803d";
     var BR = "padding:9px 16px;border-radius:10px;border:1.5px solid #dc2626;font-weight:800;font-size:14px;color:#dc2626;background:#fff";
+    var BB = "padding:8px 14px;border-radius:10px;border:1.5px solid #b45309;font-weight:800;font-size:13.5px;color:#b45309;background:#fff";
     function when(t) { try { return new Date(t).toLocaleDateString("gu-IN"); } catch (e) { return ""; } }
+    var members = {};
+    function takenMap() { var t = {}; Object.keys(members).forEach(function (u) { if (members[u].personId) t[String(members[u].personId)] = u; }); return t; }
     async function render() {
       box.innerHTML = '<div style="text-align:center;font-weight:800;padding:20px">⏳ લોડ થઈ રહ્યું છે...</div>';
-      var pend = [], appr = [];
+      var pend = [];
+      members = {};
       try {
-        var col = db.collection("vads").doc(myVad.code).collection("requests");
-        var a = await col.where("status", "==", "pending").get();
-        var b = await col.where("status", "==", "approved").get();
+        var base = db.collection("vads").doc(myVad.code);
+        var a = await base.collection("requests").where("status", "==", "pending").get();
+        var b = await base.collection("members").get();
         a.forEach(function (d) { pend.push(d.data()); });
-        b.forEach(function (d) { appr.push(d.data()); });
+        b.forEach(function (d) { members[d.id] = d.data(); });
       } catch (e) {
         box.innerHTML = '<div style="font-weight:800;padding:14px">લોડ થઈ શક્યું નહીં: ' + esc((e && e.code) || e) + '</div><button id="adX" style="' + BR + '">બંધ કરો</button>';
         box.querySelector("#adX").onclick = close; return;
       }
       pend.sort(function (x, y) { return String(x.createdAt).localeCompare(String(y.createdAt)); });
       pendingCount = pend.length;
+      var mids = Object.keys(members);
       var h = '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:18px;font-weight:800">🛡️ એડમિન પેનલ</div><button id="adX" style="' + BR + '">બંધ</button></div>' +
         '<div style="font-size:13px;color:#78716c;font-weight:700;margin:4px 0 8px">' + esc(myVad.name || "") + ' • કોડ: <b style="color:#5c190d">' + esc(myVad.code) + '</b></div>' +
         '<div style="font-weight:800;margin-top:8px">નવી વિનંતીઓ (' + pend.length + ')</div>';
@@ -466,29 +631,56 @@
         h += '<div style="' + CARD + '"><div style="font-size:16px;font-weight:800">' + esc(r.name || "-") + (r.ja ? ' ' + esc(r.ja) : '') + '</div>' +
           '<div style="font-size:13px;color:#57534e;font-weight:700;margin:3px 0">' + [r.village ? "ગામ: " + esc(r.village) : "", r.birthYear ? "જન્મ વર્ષ: " + esc(r.birthYear) : ""].filter(Boolean).join(" • ") + '</div>' +
           '<div style="font-size:12.5px;color:#78716c;font-weight:700">' + esc(r.email || "") + ' • ' + esc(when(r.createdAt)) + '</div>' +
-          '<div style="display:flex;gap:10px;margin-top:10px"><button data-ok="' + esc(r.uid) + '" style="' + BG + '">✓ મંજૂર</button><button data-no="' + esc(r.uid) + '" style="' + BR + '">✕ નામંજૂર</button></div></div>';
+          '<div style="display:flex;gap:10px;margin-top:10px"><button data-ok="' + esc(r.uid) + '" style="' + BG + '">✓ મંજૂર + જોડો</button><button data-no="' + esc(r.uid) + '" style="' + BR + '">✕ નામંજૂર</button></div></div>';
       });
-      h += '<div style="font-weight:800;margin-top:14px">મંજૂર થયેલા સભ્યો (' + appr.length + ')</div>';
-      if (!appr.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હજુ કોઈ નથી.</div>';
-      appr.forEach(function (r) {
-        h += '<div style="' + CARD + '"><b>' + esc(r.name || "-") + (r.ja ? ' ' + esc(r.ja) : '') + '</b><div style="font-size:12.5px;color:#78716c;font-weight:700">' + esc(r.village || "") + ' • ' + esc(r.email || "") + '</div></div>';
+      h += '<div style="font-weight:800;margin-top:14px">વડના સભ્યો (' + mids.length + ')</div>';
+      if (!mids.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હજુ કોઈ નથી.</div>';
+      mids.forEach(function (u) {
+        var m = members[u];
+        var pp = m.personId ? D.ps.filter(function (x) { return String(x.id) === String(m.personId); })[0] : null;
+        h += '<div style="' + CARD + '"><b>' + esc(m.name || "-") + (m.ja ? ' ' + esc(m.ja) : '') + '</b>' +
+          '<div style="font-size:12.5px;color:#78716c;font-weight:700;margin:3px 0">' + (pp ? "✓ જોડાયેલ પ્રોફાઇલ: " + esc(pre(pp) + full(pp)) : "⏳ પ્રોફાઇલ હજુ જોડાઈ નથી") + '</div>' +
+          '<button data-link="' + esc(u) + '" style="' + BB + '">🔗 ' + (pp ? "બદલો" : "પ્રોફાઇલ જોડો") + '</button></div>';
       });
       box.innerHTML = h;
       box.querySelector("#adX").onclick = close;
       var all = {}; pend.forEach(function (r) { all[r.uid] = r; });
-      box.querySelectorAll("button[data-ok]").forEach(function (bt) { bt.onclick = function () { decide(all[bt.getAttribute("data-ok")], "approved"); }; });
-      box.querySelectorAll("button[data-no]").forEach(function (bt) { bt.onclick = function () { decide(all[bt.getAttribute("data-no")], "rejected"); }; });
+      box.querySelectorAll("button[data-ok]").forEach(function (bt) { bt.onclick = function () { approve(all[bt.getAttribute("data-ok")]); }; });
+      box.querySelectorAll("button[data-no]").forEach(function (bt) { bt.onclick = function () { reject(all[bt.getAttribute("data-no")]); }; });
+      box.querySelectorAll("button[data-link]").forEach(function (bt) { bt.onclick = function () { relink(bt.getAttribute("data-link")); }; });
     }
-    async function decide(r, status) {
+    async function approve(r) {
       if (!r) return;
-      if (!confirm((status === "approved" ? "મંજૂર કરવું છે?" : "નામંજૂર કરવું છે?") + "\n\n" + (r.name || ""))) return;
+      var pid = await pickPerson(r, takenMap());
+      if (pid === false) return;
       try {
         var vref = db.collection("vads").doc(myVad.code);
         var batch = db.batch();
-        batch.update(vref.collection("requests").doc(r.uid), { status: status, decidedAt: new Date().toISOString() });
-        if (status === "approved") batch.set(vref.collection("members").doc(r.uid), { uid: r.uid, name: r.name || "", ja: r.ja || "", village: r.village || "", joinedAt: new Date().toISOString() });
+        batch.update(vref.collection("requests").doc(r.uid), { status: "approved", decidedAt: new Date().toISOString() });
+        batch.set(vref.collection("members").doc(r.uid), { uid: r.uid, name: r.name || "", ja: r.ja || "", village: r.village || "", joinedAt: new Date().toISOString(), personId: pid });
         await batch.commit();
-        toast(status === "approved" ? "✓ મંજૂર થયું" : "✓ નામંજૂર કર્યું");
+        publishVad();
+        toast("✓ મંજૂર થયું");
+      } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
+      render();
+    }
+    async function reject(r) {
+      if (!r) return;
+      if (!confirm("નામંજૂર કરવું છે?\n\n" + (r.name || ""))) return;
+      try {
+        await db.collection("vads").doc(myVad.code).collection("requests").doc(r.uid).update({ status: "rejected", decidedAt: new Date().toISOString() });
+        toast("✓ નામંજૂર કર્યું");
+      } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
+      render();
+    }
+    async function relink(u) {
+      var m = members[u]; if (!m) return;
+      var pid = await pickPerson({ name: m.name, village: m.village, birthYear: "" }, takenMap());
+      if (pid === false) return;
+      try {
+        await db.collection("vads").doc(myVad.code).collection("members").doc(u).update({ personId: pid });
+        publishVad();
+        toast("✓ પ્રોફાઇલ જોડાઈ");
       } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
       render();
     }
@@ -522,6 +714,14 @@
         '<div class="st-row" onclick="vadCancelReq()"><span>✕ વિનંતી રદ કરો</span><em>›</em></div>';
     } else if (myReq && myReq.status === "approved") {
       h += '<div class="st-row"><span>✓ તમે વડના સભ્ય બન્યા</span><b>' + esc(myReq.code) + '</b></div>';
+      if (window.wbMemberMode) {
+        h += '<div class="st-row"><span>તમે ફક્ત તમારી પ્રોફાઇલ ફેરવી શકો</span></div>' +
+          '<div class="st-row" onclick="vadLeaveMode()"><span>🚪 વડ-મોડ માંથી બહાર નીકળો</span><em>›</em></div>';
+      } else if (lget("wadbook-vad-optout") === "1") {
+        h += '<div class="st-row" onclick="vadEnterMode()"><span>🌳 વડ-મોડ ફરી ચાલુ કરો</span><em>›</em></div>';
+      } else if (!memberLinked) {
+        h += '<div class="st-row"><span>⏳ એડમિન તમારી પ્રોફાઇલ જોડશે</span></div>';
+      }
     } else {
       if (myReq && myReq.status === "rejected") h += '<div class="st-row"><span>❌ તમારી વિનંતી નામંજૂર થઈ</span><b>' + esc(myReq.code) + '</b></div>';
       h += '<div class="st-row" onclick="vadJoin()"><span>🔑 મારા વડનો કોડ છે (જોડાઓ)</span><em>›</em></div>' +

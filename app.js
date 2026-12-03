@@ -2,8 +2,16 @@ const $=s=>document.querySelector(s),gu=n=>String(n).replace(/\d/g,d=>"૦૧૨
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const K="wadbook-v1";let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 D=D||{ps:[],me:null,ja:"",wadCover:""};
+// વડ-સભ્ય મોડ: એડમિને જોડ્યા પછી સભ્યને એડમિનનો વડ દેખાય (પોતાનો tree સુરક્ષિત રહે)
+try{
+  const vm=localStorage.getItem("wadbook-vad-mode");
+  if(vm){
+    const vd=JSON.parse(localStorage.getItem("wadbook-vad-data")||"null");
+    if(vd&&vd.ps&&vd.ps.length&&vd.me!=null){window.wbMemberMode=vm;D=vd;}
+  }
+}catch(e){}
 
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert("ફોન સ્ટોરેજ ભરાઈ ગયું છે, થોડા નાના ફોટા રાખો.")}try{window.cloudAutoSave&&window.cloudAutoSave()}catch(e){}};
+const save=()=>{if(window.wbMemberMode){try{window.wbMemberSave&&window.wbMemberSave()}catch(e){}return;}try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert("ફોન સ્ટોરેજ ભરાઈ ગયું છે, થોડા નાના ફોટા રાખો.")}try{window.cloudAutoSave&&window.cloudAutoSave()}catch(e){}};
 const ST={d:["red","સ્વર્ગવાસ"],m:["blue","પરિણીત"],u:["green","અપરિણીત"]};
 const get=id=>D.ps.find(p=>p.id==id),nid=()=>Math.max(0,...D.ps.map(p=>p.id))+1;
 const kids=p=>D.ps.filter(c=>c.f==p.id&&c.g!="F").sort((a,b)=>((a.yr||9999)-(b.yr||9999))||(Number(a.id)-Number(b.id)));
@@ -97,6 +105,7 @@ function toggleVcRows(){
 
 function canManage(p){
   if(!p || !D.me)return false;
+  if(window.wbMemberMode)return p.id==D.me;
   if(p.id==D.me)return true;
   if(p.createdBy && p.createdBy!=D.me && !p.claimedBy)return false;
   if(p.claimedBy && p.claimedBy!=D.me)return false;
@@ -628,6 +637,7 @@ function togglePiyarBox(){
 }
 
 function addMember(pid,defaultRel="son",returnToFamily=false){
+ if(window.wbMemberMode){toast("વડના સભ્ય તરીકે નવા નામ એડમિન ઉમેરશે");return;}
  const p=get(pid);
  // parnelī stri (pati ni profile sathe joDayeli) potana piyar na sagā umere to pati na parivar ni mahiti na aave
  const isMarriedIn=!!(p.g=="F"&&p.sp&&get(p.sp));
@@ -728,6 +738,7 @@ function addMember(pid,defaultRel="son",returnToFamily=false){
 }
 
 function delMember(id,backId){
+ if(window.wbMemberMode){toast("વડના સભ્ય તરીકે નામ કાઢી શકાતું નથી");return;}
  if(id==D.me){alert("તમારી મુખ્ય પ્રોફાઇલ ડિલીટ ન થઈ શકે");return;}
  if(confirm("આ સભ્યનું નામ કાઢી નાખવું છે?")){
   D.ps=D.ps.filter(x=>x.id!=id);
