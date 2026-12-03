@@ -393,6 +393,11 @@
 
   <!-- Firebase Scripts -->
   <script src="firebase-config.js"></script>
+  <!-- Wadbook Cloud & Samaj Data Sync -->
+  <script src="samaj-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="cloud.js?v=7"></script>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
@@ -867,15 +872,21 @@
           await loadAllWadbookData(!!forceRefresh);
         }
 
-        const q = input.value.trim().toLowerCase();
+        const rawQ = input.value.trim().toLowerCase();
+        const tokens = rawQ.split(/[\s,._-]+/).filter(Boolean);
+        // Also support prefix matching if someone types slightly longer Gujarati suffix like "જયના" -> "જય"
+        const expandedTokens = [];
+        tokens.forEach(t => {
+          expandedTokens.push(t);
+          if (t.length >= 3) expandedTokens.push(t.slice(0, -1));
+          if (t.length >= 4) expandedTokens.push(t.slice(0, -2));
+        });
+
         const matches = wbProfilesCache.filter(p => {
-          if (!q) return true;
-          return (
-            (p.name && p.name.toLowerCase().includes(q)) ||
-            (p.village && p.village.toLowerCase().includes(q)) ||
-            (p.relation && p.relation.toLowerCase().includes(q))
-          );
-        }).slice(0, 35);
+          if (!rawQ) return true;
+          const hay = `${p.name || ''} ${p.village || ''} ${p.relation || ''} ${p.father || ''}`.toLowerCase();
+          return expandedTokens.some(tok => hay.includes(tok));
+        }).slice(0, 40);
 
         if (matches.length === 0) {
           box.innerHTML = `
