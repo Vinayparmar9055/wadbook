@@ -715,103 +715,195 @@
   <!-- Gujarati typing engine -->
   <script src="gujarati-typing.js?v=16"></script>
 
-  <script>
+<script>
     (function() {
       let wbProfilesCache = [];
       let wbPickedPhoto = '';
+      let wbIsLoading = false;
 
-      function extractPeopleFromObj(obj, out, seen) {
-        if (!obj) return;
-        if (Array.isArray(obj)) {
-          obj.forEach(x => extractPeopleFromObj(x, out, seen));
+      function looksLikePersonOrVad(obj) {
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+        // Skip metadata/config objects
+        if (obj.apiKey || obj.authDomain || obj.projectId || obj.storageBucket || obj.messagingSenderId || obj.appId) return null;
+
+        const candidates = [
+          obj.name, obj.fullName, obj.memberName, obj.personName, obj.title, obj.vadName, obj.label, obj.displayName
+        ];
+        let name = '';
+        for (const c of candidates) {
+          if (typeof c === 'string' && c.trim().length > 1) {
+            name = c.trim();
+            break;
+          }
+        }
+        if (!name) return null;
+
+        // Filter out purely technical or status strings
+        const lower = name.toLowerCase();
+        if (['admin', 'approved', 'pending', 'rejected', 'true', 'false', 'null', 'undefined'].includes(lower)) return null;
+
+        const photo = (obj.photo || obj.photoUrl || obj.photoURL || obj.avatar || obj.img || obj.image || obj.profilePic || obj.picture || '').toString().trim();
+        const village = (obj.village || obj.gam || obj.moolGam || obj.city || obj.shaher || obj.place || obj.address || '').toString().trim();
+        const father = (obj.father || obj.fatherName || obj.pita || obj.parentName || '').toString().trim();
+        const phoneRaw = (obj.phone || obj.mobile || obj.mobileNo || obj.contact || obj.whatsapp || '').toString();
+        const phone = phoneRaw.replace(/[^0-9]/g, '').slice(-10);
+        const dob = (obj.dob || obj.birthDate || obj.birthday || obj.dateOfBirth || '').toString().trim();
+        const relation = (obj.relation || obj.role || obj.shakha || obj.gotra || obj.type || '').toString().trim();
+
+        // Must look like a person/family/vad entry (has photo, village, father, phone, dob, relation, or non-ASCII / normal name)
+        const hasContext = !!(photo || village || father || phone || dob || relation || obj.children || obj.members || obj.id);
+        if (!hasContext) return null;
+
+        return { name, photo, village, father, phone, dob, relation };
+      }
+
+      function crawlDeep(node, out, seen, depth) {
+        if (!node || depth > 12) return;
+        if (Array.isArray(node)) {
+          for (let i = 0; i < node.length; i++) {
+            crawlDeep(node[i], out, seen, depth + 1);
+          }
           return;
         }
-        if (typeof obj === 'object') {
-          const name = (obj.name || obj.fullName || obj.title || '').toString().trim();
-          const photo = (obj.photo || obj.photoUrl || obj.avatar || obj.img || obj.image || '').toString().trim();
-          const village = (obj.village || obj.gam || obj.city || obj.place || '').toString().trim();
-          const father = (obj.father || obj.fatherName || obj.pita || '').toString().trim();
-          const phone = (obj.phone || obj.mobile || obj.contact || '').toString().replace(/[^0-9]/g, '').slice(-10);
-          const dob = (obj.dob || obj.birthDate || obj.birthday || '').toString().trim();
-
-          if (name && name.length > 1 && /[\u0A80-\u0AFFa-zA-Z]/.test(name)) {
-            const key = name + '|' + village + '|' + phone;
+        if (typeof node === 'object') {
+          const person = looksLikePersonOrVad(node);
+          if (person) {
+            const key = (person.name + '|' + person.village + '|' + person.phone + '|' + person.relation).toLowerCase();
             if (!seen.has(key)) {
               seen.add(key);
-              out.push({ name, photo, village, father, phone, dob });
+              out.push(person);
             }
           }
-
-          Object.keys(obj).forEach(k => {
-            if (typeof obj[k] === 'object' && obj[k] !== null) {
-              extractPeopleFromObj(obj[k], out, seen);
+          const keys = Object.keys(node);
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            const val = node[k];
+            if (val && typeof val === 'object') {
+              crawlDeep(val, out, seen, depth + 1);
             }
-          });
+          }
         }
       }
 
-      async function loadWadbookProfiles() {
+      async function loadAllWadbookData(forceRefresh) {
+        if (wbIsLoading) return;
+        if (wbProfilesCache.length > 0 && !forceRefresh) return;
+        wbIsLoading = true;
+
         const out = [];
         const seen = new Set();
 
-        // 1. Scan localStorage for Wadbook profiles / members
+        // 1. Scan ALL localStorage entries (any key)
         try {
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
-            if (!key || key.startsWith('wadbook_siddhi') || key.startsWith('wadbook_notices') || key.startsWith('wadbook_blood') || key.startsWith('wadbook_birthdays')) continue;
+            if (!key) continue;
             const raw = localStorage.getItem(key);
-            if (raw && (raw.startsWith('{') || raw.startsWith('['))) {
+            if (!raw) continue;
+            if (raw.trim().startsWith('{') || raw.trim().startsWith('[')) {
               try {
                 const parsed = JSON.parse(raw);
-                extractPeopleFromObj(parsed, out, seen);
+                crawlDeep(parsed, out, seen, 0);
               } catch (_) {}
             }
           }
         } catch (_) {}
 
-        // 2. Also check Firebase Firestore collections if available
+        // 2. Scan sessionStorage too
         try {
-          if (typeof db !== 'undefined' && db) {
-            const cols = ['members', 'profiles', 'users', 'wad_members', 'family_members', 'people'];
-            for (const col of cols) {
+          for (let i = 0; i < sessionStorage.length; i++) {
+            const key = sessionStorage.key(i);
+            if (!key) continue;
+            const raw = sessionStorage.getItem(key);
+            if (raw && (raw.trim().startsWith('{') || raw.trim().startsWith('['))) {
               try {
-                const snap = await db.collection(col).limit(200).get();
-                if (!snap.empty) {
-                  snap.forEach(doc => extractPeopleFromObj(doc.data(), out, seen));
-                }
+                crawlDeep(JSON.parse(raw), out, seen, 0);
               } catch (_) {}
             }
+          }
+        } catch (_) {}
+
+        // 3. Scan global window objects if app.js / samaj-data.js stored tree data
+        try {
+          const globalsToCheck = ['D', 'cur', 'data', 'treeData', 'wadData', 'samajData', 'membersData', 'usersData'];
+          for (const g of globalsToCheck) {
+            if (typeof window[g] !== 'undefined' && window[g]) {
+              crawlDeep(window[g], out, seen, 0);
+            }
+          }
+        } catch (_) {}
+
+        // 4. Scan Firebase Firestore across likely collection names
+        try {
+          if (typeof db !== 'undefined' && db) {
+            const cols = [
+              'members', 'profiles', 'users', 'wad', 'vads', 'wadbook',
+              'wad_members', 'family', 'families', 'family_members',
+              'people', 'directory', 'committee', 'samaj', 'nodes', 'trees'
+            ];
+            const promises = cols.map(async (col) => {
+              try {
+                const snap = await db.collection(col).limit(500).get();
+                if (!snap.empty) {
+                  snap.forEach(doc => {
+                    const docData = doc.data();
+                    crawlDeep({ id: doc.id, ...docData }, out, seen, 0);
+                  });
+                }
+              } catch (_) {}
+            });
+            await Promise.all(promises);
           }
         } catch (_) {}
 
         wbProfilesCache = out;
+        wbIsLoading = false;
       }
 
-      window.wbSearchProfiles = async function() {
-        if (wbProfilesCache.length === 0) await loadWadbookProfiles();
-        const input = document.getElementById('wbPickerSearch');
+      window.wbSearchProfiles = async function(forceRefresh) {
         const box = document.getElementById('wbPickerResults');
+        const input = document.getElementById('wbPickerSearch');
         if (!input || !box) return;
 
+        if (wbProfilesCache.length === 0 || forceRefresh) {
+          box.innerHTML = `<div class="wb-picker-item"><div class="wb-picker-sub">Wadbook માંથી પ્રોફાઈલ અને વડના નામો લોડ થાય છે...</div></div>`;
+          box.classList.add('open');
+          await loadAllWadbookData(!!forceRefresh);
+        }
+
         const q = input.value.trim().toLowerCase();
-        const matches = wbProfilesCache.filter(p =>
-          p.name.toLowerCase().includes(q) || (p.village && p.village.toLowerCase().includes(q))
-        ).slice(0, 15);
+        const matches = wbProfilesCache.filter(p => {
+          if (!q) return true;
+          return (
+            (p.name && p.name.toLowerCase().includes(q)) ||
+            (p.village && p.village.toLowerCase().includes(q)) ||
+            (p.relation && p.relation.toLowerCase().includes(q))
+          );
+        }).slice(0, 35);
 
         if (matches.length === 0) {
-          box.innerHTML = `<div class="wb-picker-item"><div class="wb-picker-sub">કોઈ પ્રોફાઈલ મળી નથી — તમે નીચે સીધું નામ અને ફોટો ભરી શકો છો.</div></div>`;
+          box.innerHTML = `
+            <div class="wb-picker-item" style="justify-content:space-between;" onclick="wbSearchProfiles(true)">
+              <div class="wb-picker-sub">"${input.value}" માટે કોઈ પ્રોફાઈલ મળી નથી — ફરી રિફ્રેશ કરવા અહીં ટચ કરો અથવા નીચે નામ લખો.</div>
+            </div>`;
           box.classList.add('open');
           return;
         }
 
         box.innerHTML = matches.map((p, idx) => {
           const avatar = p.photo || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(p.name) + '&background=f3e6d0&color=6b2d1b');
+          const subParts = [];
+          if (p.village) subParts.push('ગામ/શહેર: ' + p.village);
+          if (p.relation) subParts.push(p.relation);
+          if (!subParts.length) subParts.push('Wadbook પ્રોફાઈલ / વડ');
+          if (p.phone) subParts.push('📞 ' + p.phone);
+
           return `
             <div class="wb-picker-item" onclick="wbSelectProfile(${idx})">
               <img class="wb-picker-avatar" src="${avatar}" alt="">
               <div>
                 <div style="font-weight:700;color:#2c1e16;">${p.name}</div>
-                <div class="wb-picker-sub">${p.village ? 'ગામ/શહેર: ' + p.village : 'Wadbook પ્રોફાઈલ'}${p.phone ? ' • 📞 ' + p.phone : ''}</div>
+                <div class="wb-picker-sub">${subParts.join(' • ')}</div>
               </div>
             </div>`;
         }).join('');
@@ -824,12 +916,14 @@
         if (!p) return;
 
         wbPickedPhoto = p.photo || '';
+        window._wbPendingPhoto = wbPickedPhoto;
+
         const tag = document.getElementById('wbSelectedTag');
         const box = document.getElementById('wbPickerResults');
         if (box) box.classList.remove('open');
         if (tag) {
           tag.style.display = 'block';
-          tag.textContent = '✓ પસંદ થયેલ પ્રોફાઈલ: ' + p.name + (wbPickedPhoto ? ' (ફોટો જોડાયેલ)' : '');
+          tag.textContent = '✓ પસંદ થયેલ: ' + p.name + (wbPickedPhoto ? ' (ફોટો જોડાયેલ)' : '');
         }
 
         if ('siddhi' === 'siddhi') {
@@ -860,9 +954,8 @@
         }
       };
 
-      // Attach to form submit so picked profile photo is used when no new file is uploaded
       document.addEventListener('DOMContentLoaded', function() {
-        loadWadbookProfiles();
+        loadAllWadbookData(false);
         const formId = 'siddhi' === 'siddhi' ? 'siddhiForm' : ('siddhi' === 'blood' ? 'donorForm' : 'bdayForm');
         const fileId = 'siddhi' === 'siddhi' ? 'fPhoto' : ('siddhi' === 'blood' ? null : 'bPhoto');
         const form = document.getElementById(formId);
@@ -878,7 +971,6 @@
         }
       });
 
-      // Patch FileReader / image fallback for picked photo when file input is empty
       const origCompress = window.compressImage;
       if (typeof origCompress === 'function') {
         window.compressImage = function(file, maxSize, cb) {
@@ -893,6 +985,7 @@
       }
     })();
   </script>
+
 
 </body>
 </html>
