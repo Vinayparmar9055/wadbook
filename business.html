@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>સમાજ વ્યાપાર અને રોજગાર - Wadbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #fdf8ef;
+      --card-bg: #ffffff;
+      --primary: #6b2d1b;
+      --gold: #c8963e;
+      --text-dark: #2c1e16;
+      --text-muted: #6e5c52;
+      --call-blue: #1565c0;
+      --wa-green: #1f8a4c;
+      --danger: #c82333;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Gujarati', sans-serif, system-ui; }
+    body { background: var(--bg-cream); color: var(--text-dark); padding-bottom: 85px; }
+
+    /* Header */
+    .biz-header {
+      background: linear-gradient(135deg, var(--primary), #8c3d25);
+      color: #fdf8ef;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.16);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fdf8ef;
+      text-decoration: none;
+      font-size: 1.1rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .header-top h1 { font-size: 1.05rem; font-weight: 700; }
+    .admin-toggle {
+      font-size: 0.72rem;
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.4);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 20px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .admin-toggle.active { background: var(--gold); color: #2c1e16; font-weight: bold; }
+
+    /* Tabs & Search */
+    .filter-wrap {
+      background: #f5ebd6;
+      border-bottom: 1px solid #e2d2b5;
+      padding: 10px 12px;
+    }
+    .tab-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1.5px solid #d4bfa0;
+      background: #fff;
+      color: var(--primary);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fdf8ef;
+      border-color: var(--primary);
+    }
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+    .search-box {
+      flex: 2;
+      padding: 9px 12px;
+      border: 1px solid #d4bfa0;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+    .cat-filter {
+      flex: 1;
+      padding: 9px 8px;
+      border: 1px solid #d4bfa0;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      background: #fff;
+      color: var(--text-dark);
+    }
+
+    /* Cards Grid */
+    .biz-list {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+      gap: 12px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .biz-card {
+      background: var(--card-bg);
+      border: 1.5px solid #e6d3b3;
+      border-top: 4px solid var(--gold);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 3px 10px rgba(107, 45, 27, 0.08);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .biz-card.is-job {
+      border-top-color: #1565c0;
+    }
+    .type-badge {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+    .badge-biz { background: #fff5e1; color: var(--primary); border: 1px solid var(--gold); }
+    .badge-job { background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-right: 68px;
+    }
+    .owner-photo {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--gold);
+      background: #f3e6d0;
+      flex-shrink: 0;
+    }
+    .biz-title h3 { font-size: 1.04rem; color: var(--primary); margin-bottom: 2px; line-height: 1.3; }
+    .biz-title p { font-size: 0.83rem; color: var(--text-muted); font-weight: 600; }
+
+    .biz-details {
+      font-size: 0.85rem;
+      color: var(--text-dark);
+      line-height: 1.5;
+      background: #fdf9f2;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #f0e3cc;
+    }
+    .biz-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .meta-tag {
+      background: #f3e6d0;
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: 8px;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #e6d3b3;
+    }
+    .btn {
+      flex: 1;
+      padding: 9px 8px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-call { background: var(--call-blue); color: #fff; }
+    .btn-wa { background: var(--wa-green); color: #fff; }
+    .btn-del { background: var(--danger); color: #fff; flex: 0.32; }
+
+    /* Floating Add Button */
+    .fab-add {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: #fdf8ef;
+      border: 2px solid var(--gold);
+      padding: 12px 18px;
+      border-radius: 30px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+      cursor: pointer;
+      z-index: 90;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 430px;
+      border-radius: 14px;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-box h2 { font-size: 1.1rem; color: var(--primary); margin-bottom: 12px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 0.94rem;
+    }
+    .form-group textarea { min-height: 68px; resize: vertical; }
+    .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-cancel { background: #e0e0e0; color: #333; }
+    .btn-save { background: var(--primary); color: #fdf8ef; }
+
+    /* Wadbook Profile Picker Box */
+    .wb-picker-box {
+      background: #fff8eb;
+      border: 1.5px solid #d4a347;
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .wb-picker-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #5c190d;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wb-picker-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #d4a347;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+    .wb-picker-results {
+      max-height: 170px;
+      overflow-y: auto;
+      margin-top: 6px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #e6d3b3;
+      display: none;
+    }
+    .wb-picker-results.open { display: block; }
+    .wb-picker-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #f5ebd6;
+      font-size: 0.86rem;
+    }
+    .wb-picker-item:last-child { border-bottom: none; }
+    .wb-picker-item:hover, .wb-picker-item:active { background: #fff5e1; }
+    .wb-picker-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid #c8963e;
+      background: #f3e6d0;
+      flex-shrink: 0;
+    }
+    .wb-picker-sub { font-size: 0.75rem; color: #6e5c52; }
+    .wb-selected-tag {
+      display: none;
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: #1b5e20;
+      background: #e8f5e9;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .empty-msg { text-align: center; padding: 45px 20px; color: var(--text-muted); grid-column: 1 / -1; line-height: 1.6; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="biz-header">
+    <div class="header-top">
+      <div class="header-left">
+        <a href="index.html" class="back-btn" aria-label="પાછા જાઓ">←</a>
+        <h1>💼 સમાજ વ્યાપાર અને રોજગાર</h1>
+      </div>
+      <button id="adminToggleBtn" class="admin-toggle" onclick="toggleAdminMode()">Admin: OFF</button>
+    </div>
+  </header>
+
+  <!-- Filter Tabs & Search -->
+  <div class="filter-wrap">
+    <div class="tab-row">
+      <button id="tabAll" class="tab-btn active" onclick="switchTab('all')">📋 બધા</button>
+      <button id="tabBiz" class="tab-btn" onclick="switchTab('business')">🏪 વ્યાપાર / ધંધો</button>
+      <button id="tabJob" class="tab-btn" onclick="switchTab('job')">💼 નોકરી / રોજગાર</button>
+    </div>
+    <div class="search-row">
+      <input type="text" id="searchInput" class="search-box" placeholder="દુકાન, નામ, કામ કે શહેર શોધો..." oninput="renderBiz()">
+      <select id="catFilter" class="cat-filter" onchange="renderBiz()">
+        <option value="">બધી કેટેગરી</option>
+        <option value="કન્સ્ટ્રક્શન / માટીકામ / સિરામિક">કન્સ્ટ્રક્શન / સિરામિક</option>
+        <option value="હીરા / જ્વેલરી">હીરા / જ્વેલરી</option>
+        <option value="કાપડ / ગારમેન્ટ">કાપડ / ગારમેન્ટ</option>
+        <option value="કિરણા / અનાજ / ડેરી">કિરણા / અનાજ / ડેરી</option>
+        <option value="મોબાઈલ / ઇલેક્ટ્રોનિક્સ / IT">મોબાઈલ / ઇલેક્ટ્રોનિક્સ</option>
+        <option value="ઓટોમોબાઈલ / ટ્રાન્સપોર્ટ">ઓટોમોબાઈલ / ટ્રાન્સપોર્ટ</option>
+        <option value="શિક્ષણ / મેડિકલ / સર્વિસ">શિક્ષણ / મેડિકલ / સર્વિસ</option>
+        <option value="અન્ય">અન્ય</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- List Container -->
+  <div id="bizList" class="biz-list">
+    <div class="empty-msg">માહિતી લોડ થઈ રહી છે...</div>
+  </div>
+
+  <!-- Floating Add Button -->
+  <button class="fab-add" onclick="openModal()">+ વ્યાપાર / નોકરી ઉમેરો</button>
+
+  <!-- Add Modal -->
+  <div id="addModal" class="modal-overlay">
+    <div class="modal-box">
+      <h2>💼 વ્યાપાર અથવા રોજગારની વિગત ઉમેરો</h2>
+      <form id="bizForm" onsubmit="submitBiz(event)">
+
+        <div class="wb-picker-box">
+          <div class="wb-picker-label">🌳 Wadbook માંથી સભ્ય પસંદ કરો (વડ સાથે જોડો)</div>
+          <input type="text" id="wbPickerSearch" class="wb-picker-input" placeholder="નામ લખીને શોધો..." oninput="wbSearchProfiles()" onfocus="wbSearchProfiles()">
+          <div id="wbPickerResults" class="wb-picker-results"></div>
+          <div id="wbSelectedTag" class="wb-selected-tag"></div>
+        </div>
+
+        <div class="form-group">
+          <label>વિભાગ પસંદ કરો *</label>
+          <select id="bType" required onchange="toggleTypeLabels()">
+            <option value="business">🏪 વ્યાપાર / દુકાન / કંપની</option>
+            <option value="job">💼 નોકરી / કારીગર / રોજગાર જરૂરિયાત</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label id="lblTitle">દુકાન / પેઢી / કંપનીનું નામ *</label>
+          <input type="text" id="bTitle" required placeholder="દા.ત. શ્રી ગણેશ સિરામિક / એકાઉન્ટન્ટ જોઈએ છે">
+        </div>
+
+        <div class="form-group">
+          <label>કેટેગરી / ક્ષેત્ર *</label>
+          <select id="bCategory" required>
+            <option value="કન્સ્ટ્રક્શન / માટીકામ / સિરામિક">કન્સ્ટ્રક્શન / માટીકામ / સિરામિક</option>
+            <option value="હીરા / જ્વેલરી">હીરા / જ્વેલરી</option>
+            <option value="કાપડ / ગારમેન્ટ">કાપડ / ગારમેન્ટ</option>
+            <option value="કિરણા / અનાજ / ડેરી">કિરણા / અનાજ / ડેરી</option>
+            <option value="મોબાઈલ / ઇલેક્ટ્રોનિક્સ / IT">મોબાઈલ / ઇલેક્ટ્રોનિક્સ / IT</option>
+            <option value="ઓટોમોબાઈલ / ટ્રાન્સપોર્ટ">ઓટોમોબાઈલ / ટ્રાન્સપોર્ટ</option>
+            <option value="શિક્ષણ / મેડિકલ / સર્વિસ">શિક્ષણ / મેડિકલ / સર્વિસ</option>
+            <option value="અન્ય">અન્ય</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>સંપર્ક વ્યક્તિનું પૂરું નામ *</label>
+          <input type="text" id="bOwner" required placeholder="દા.ત. વિનયભાઈ કરશનભાઈ પરમાર">
+        </div>
+
+        <div class="form-group">
+          <label>મોબાઇલ નંબર (10 અંક) *</label>
+          <input type="tel" id="bPhone" required pattern="[0-9]{10}" maxlength="10" placeholder="દા.ત. 9876543210">
+        </div>
+
+        <div class="form-group">
+          <label>શહેર / ગામ *</label>
+          <input type="text" id="bCity" required placeholder="દા.ત. ભાવનગર / સુરત / પાલનપુર">
+        </div>
+
+        <div class="form-group">
+          <label id="lblDesc">વ્યવસાયની વિગત / સરનામું / પગાર *</label>
+          <textarea id="bDesc" required placeholder="દા.ત. હોલસેલ ટાઇલ્સ અને સેનેટરી વેર, સુભાષનગર, ભાવનગર"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>ફોટો / વિઝિટિંગ કાર્ડ (વૈકલ્પિક)</label>
+          <input type="file" id="bPhoto" accept="image/*">
+        </div>
+
+        <div class="modal-btns">
+          <button type="button" class="btn btn-cancel" onclick="closeModal()">રદ કરો</button>
+          <button type="submit" id="saveBizBtn" class="btn btn-save">સેવ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase Scripts -->
+  <script src="firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
+          firebase.initializeApp(firebaseConfig);
+        }
+        if (firebase.apps.length) {
+          db = firebase.firestore();
+        }
+      }
+    } catch (e) {
+      console.warn('Firebase fallback to localStorage:', e);
+    }
+
+    let items = JSON.parse(localStorage.getItem('wadbook_business')) || [];
+    let currentTab = 'all';
+    let isAdmin = false;
+
+    if (db) {
+      db.collection('wadbook_business').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+        const list = [];
+        snapshot.forEach(doc => {
+          list.push({ id: doc.id, ...doc.data() });
+        });
+        items = list;
+        localStorage.setItem('wadbook_business', JSON.stringify(items));
+        renderBiz();
+      }, err => {
+        console.warn('Firestore error:', err);
+        renderBiz();
+      });
+    } else {
+      renderBiz();
+    }
+
+    function toggleAdminMode() {
+      isAdmin = !isAdmin;
+      const btn = document.getElementById('adminToggleBtn');
+      btn.textContent = isAdmin ? 'Admin: ON' : 'Admin: OFF';
+      btn.classList.toggle('active', isAdmin);
+      renderBiz();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabAll').classList.toggle('active', tab === 'all');
+      document.getElementById('tabBiz').classList.toggle('active', tab === 'business');
+      document.getElementById('tabJob').classList.toggle('active', tab === 'job');
+      renderBiz();
+    }
+
+    function toggleTypeLabels() {
+      const t = document.getElementById('bType').value;
+      const lblTitle = document.getElementById('lblTitle');
+      const inpTitle = document.getElementById('bTitle');
+      const lblDesc = document.getElementById('lblDesc');
+      const inpDesc = document.getElementById('bDesc');
+      if (t === 'job') {
+        lblTitle.textContent = 'નોકરી / કામનું શીર્ષક *';
+        inpTitle.placeholder = 'દા.ત. ઓફિસ એકાઉન્ટન્ટ / સેલ્સમેન / કારીગર જોઈએ છે';
+        lblDesc.textContent = 'કામની વિગત, સમય અને પગાર *';
+        inpDesc.placeholder = 'દા.ત. અનુભવી એકાઉન્ટન્ટ જોઈએ છે, પગાર ₹15,000 થી ₹20,000';
+      } else {
+        lblTitle.textContent = 'દુકાન / પેઢી / કંપનીનું નામ *';
+        inpTitle.placeholder = 'દા.ત. શ્રી ગણેશ સિરામિક';
+        lblDesc.textContent = 'વ્યવસાયની વિગત અને સરનામું *';
+        inpDesc.placeholder = 'દા.ત. હોલસેલ ટાઇલ્સ અને સેનેટરી વેર, ભાવનગર';
+      }
+    }
+
+    function renderBiz() {
+      const listEl = document.getElementById('bizList');
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const cat = document.getElementById('catFilter').value;
+
+      const filtered = items.filter(x => {
+        if (currentTab !== 'all' && x.type !== currentTab) return false;
+        if (cat && x.category !== cat) return false;
+        if (q) {
+          const blob = `${x.title} ${x.owner} ${x.city} ${x.category} ${x.desc}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-msg">હજુ સુધી કોઈ વ્યાપાર કે રોજગારની માહિતી ઉમેરાઈ નથી.<br>નીચે <b>"+ વ્યાપાર / નોકરી ઉમેરો"</b> પર ક્લિક કરીને ઉમેરો.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(x => {
+        const isJob = x.type === 'job';
+        const waMsg = encodeURIComponent(`નમસ્તે ${x.owner}, મને Wadbook સમાજ એપ પરથી "${x.title}" ની વિગત મળી છે. મારે તે અંગે વાત કરવી છે.`);
+        return `
+        <div class="biz-card ${isJob ? 'is-job' : ''}">
+          <span class="type-badge ${isJob ? 'badge-job' : 'badge-biz'}">${isJob ? '💼 નોકરી' : '🏪 વ્યાપાર'}</span>
+          <div class="card-top">
+            <img class="owner-photo" src="${x.photo || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(x.owner) + '&background=f3e6d0&color=6b2d1b'}" alt="Photo">
+            <div class="biz-title">
+              <h3>${x.title}</h3>
+              <p>👤 ${x.owner}</p>
+            </div>
+          </div>
+          <div class="biz-details">${x.desc}</div>
+          <div class="biz-meta">
+            <span class="meta-tag">🏷️ ${x.category}</span>
+            <span class="meta-tag">📍 ${x.city}</span>
+          </div>
+          <div class="card-actions">
+            <a class="btn btn-call" href="tel:${x.phone}">📞 કોલ કરો</a>
+            <a class="btn btn-wa" href="https://wa.me/91${x.phone}?text=${waMsg}" target="_blank">💬 WhatsApp</a>
+            ${isAdmin ? `<button class="btn btn-del" onclick="deleteBiz('${x.id}')">🗑️</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function openModal() { document.getElementById('addModal').classList.add('open'); }
+    function closeModal() {
+      document.getElementById('addModal').classList.remove('open');
+      document.getElementById('bizForm').reset();
+      toggleTypeLabels();
+    }
+
+    function compressImage(file, maxSize, callback) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width, h = img.height;
+          if (w > h && w > maxSize) { h = h * (maxSize / w); w = maxSize; }
+          else if (h > maxSize) { w = w * (maxSize / h); h = maxSize; }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function submitBiz(e) {
+      e.preventDefault();
+      const btn = document.getElementById('saveBizBtn');
+      btn.disabled = true;
+      btn.textContent = 'સેવ થાય છે...';
+
+      const file = document.getElementById('bPhoto').files[0] || (window._wbPendingPhoto ? { _wbDataUrl: window._wbPendingPhoto } : null);
+
+      const saveEntry = async (photoBase64) => {
+        const entry = {
+          type: document.getElementById('bType').value,
+          title: document.getElementById('bTitle').value.trim(),
+          category: document.getElementById('bCategory').value,
+          owner: document.getElementById('bOwner').value.trim(),
+          phone: document.getElementById('bPhone').value.trim(),
+          city: document.getElementById('bCity').value.trim(),
+          desc: document.getElementById('bDesc').value.trim(),
+          photo: photoBase64,
+          createdAt: Date.now()
+        };
+
+        try {
+          if (db) {
+            await db.collection('wadbook_business').add(entry);
+          } else {
+            entry.id = String(Date.now());
+            items.unshift(entry);
+            localStorage.setItem('wadbook_business', JSON.stringify(items));
+            renderBiz();
+          }
+          closeModal();
+          alert('માહિતી સફળતાપૂર્વક સેવ થઈ ગઈ! 🎉');
+        } catch (err) {
+          console.error(err);
+          alert('સેવ કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'સેવ કરો';
+        }
+      };
+
+      if (file && file._wbDataUrl) {
+        window._wbPendingPhoto = '';
+        saveEntry(file._wbDataUrl);
+      } else if (file) {
+        compressImage(file, 360, saveEntry);
+      } else {
+        saveEntry('');
+      }
+    }
+
+    async function deleteBiz(id) {
+      if (!confirm('શું તમે આ એન્ટ્રી કાઢી નાખવા માંગો છો?')) return;
+      if (db) {
+        await db.collection('wadbook_business').doc(String(id)).delete();
+      } else {
+        items = items.filter(x => String(x.id) !== String(id));
+        localStorage.setItem('wadbook_business', JSON.stringify(items));
+        renderBiz();
+      }
+    }
+  </script>
+  <!-- Gujarati typing engine -->
+  <script src="gujarati-typing.js?v=16"></script>
+
+  <!-- Wadbook Profile Picker (committee.html exact matching) -->
+  <script>
+    (function() {
+      let wbProfilesCache = [];
+      let wbPickedPhoto = '';
+
+      function normGuj(s) {
+        return String(s || '')
+          .toLowerCase()
+          .replace(/\u0abf/g, '\u0ac0')
+          .replace(/\u0ac1/g, '\u0ac2')
+          .trim();
+      }
+
+      function getWadbookStore() {
+        try {
+          const vadMode = localStorage.getItem('wadbook-vad-mode');
+          if (vadMode) {
+            const vd = JSON.parse(localStorage.getItem('wadbook-vad-data') || 'null');
+            if (vd && Array.isArray(vd.ps) && vd.ps.length) return vd;
+          }
+        } catch (_) {}
+        try {
+          const d = JSON.parse(localStorage.getItem('wadbook-v1') || 'null');
+          if (d && Array.isArray(d.ps) && d.ps.length) return d;
+        } catch (_) {}
+        try {
+          const vd2 = JSON.parse(localStorage.getItem('wadbook-vad-data') || 'null');
+          if (vd2 && Array.isArray(vd2.ps) && vd2.ps.length) return vd2;
+        } catch (_) {}
+        return null;
+      }
+
+      function wbFullName(D, p) {
+        if (!p) return '';
+        const byId = id => D.ps.find(x => x && x.id == id);
+        let nm = '';
+        if (p.g === 'F') {
+          const husb = D.ps.find(x => x && (x.sp == p.id || (p.sp && x.id == p.sp)));
+          const dad = p.f && byId(p.f);
+          nm = (p.n || '') + (husb ? ' ' + husb.n : (dad ? ' ' + dad.n : ''));
+        } else {
+          const dad = p.f && byId(p.f);
+          nm = (p.n || '') + (dad ? ' ' + dad.n : '');
+        }
+        return nm.trim();
+      }
+
+      function buildCacheFromStore() {
+        const D = getWadbookStore();
+        if (!D || !Array.isArray(D.ps)) {
+          wbProfilesCache = [];
+          return;
+        }
+        const out = [];
+        const seen = new Set();
+        D.ps.forEach(p => {
+          if (!p || !p.n) return;
+          const baseFull = wbFullName(D, p) || String(p.n).trim();
+          const sh = (p.ja || p.jaS || D.ja || '').toString().trim();
+          const sur = (p.sur || '').toString().trim();
+          const displayName = (baseFull + (sh ? ' (' + sh + ')' : (sur ? ' ' + sur : ''))).trim();
+          const village = (p.rah || p.gam || '').toString().trim();
+          const phone = (p.mob || '').toString().replace(/[^0-9]/g, '').slice(-10);
+          const photo = (p.img || '').toString().trim();
+          const job = (p.job || '').toString().trim();
+          const searchBlob = normGuj([baseFull, p.n, sur, sh, p.gam, p.rah].filter(Boolean).join(' '));
+          const key = String(p.id ?? '') + '|' + searchBlob;
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push({
+              id: p.id,
+              name: baseFull,
+              displayName,
+              photo,
+              village,
+              phone,
+              job,
+              relation: [sh || sur, p.gam, p.rah ? 'હાલ: ' + p.rah : ''].filter(Boolean).join(' • ') || 'Wadbook સભ્ય',
+              searchBlob
+            });
+          }
+        });
+        wbProfilesCache = out;
+      }
+
+      buildCacheFromStore();
+
+      window.wbSearchProfiles = function() {
+        if (!wbProfilesCache.length) buildCacheFromStore();
+        const input = document.getElementById('wbPickerSearch');
+        const box = document.getElementById('wbPickerResults');
+        if (!input || !box) return;
+
+        if (!wbProfilesCache.length) {
+          box.innerHTML = `<div class="wb-picker-item"><div class="wb-picker-sub">Wadbook નો ડેટા આ ફોનમાં મળ્યો નથી.</div></div>`;
+          box.classList.add('open');
+          return;
+        }
+
+        const words = normGuj(input.value).split(/\s+/).filter(Boolean);
+        const matches = wbProfilesCache.filter(p => {
+          if (!words.length) return true;
+          return words.every(w => p.searchBlob.includes(w));
+        }).slice(0, 25);
+
+        if (!matches.length) {
+          box.innerHTML = `<div class="wb-picker-item"><div class="wb-picker-sub">કોઈ સભ્ય મળ્યા નથી.</div></div>`;
+          box.classList.add('open');
+          return;
+        }
+
+        box.innerHTML = matches.map((p, idx) => {
+          const avatar = p.photo || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(p.name) + '&background=f3e6d0&color=6b2d1b');
+          return `
+            <div class="wb-picker-item" onclick="wbSelectProfile(${idx})">
+              <img class="wb-picker-avatar" src="${avatar}" alt="">
+              <div>
+                <div style="font-weight:700;color:#2c1e16;">${p.displayName}</div>
+                <div class="wb-picker-sub">${p.relation}${p.phone ? ' • 📞 ' + p.phone : ''}</div>
+              </div>
+            </div>`;
+        }).join('');
+        window._wbLastMatches = matches;
+        box.classList.add('open');
+      };
+
+      window.wbSelectProfile = function(idx) {
+        const p = (window._wbLastMatches || [])[idx];
+        if (!p) return;
+
+        wbPickedPhoto = p.photo || '';
+        window._wbPendingPhoto = wbPickedPhoto;
+
+        const tag = document.getElementById('wbSelectedTag');
+        const box = document.getElementById('wbPickerResults');
+        if (box) box.classList.remove('open');
+        if (tag) {
+          tag.style.display = 'block';
+          tag.textContent = '✓ જોડાયેલ: ' + p.displayName + (wbPickedPhoto ? ' (ફોટો જોડાયેલ)' : '');
+        }
+
+        const ownerEl = document.getElementById('bOwner');
+        const phoneEl = document.getElementById('bPhone');
+        const cityEl = document.getElementById('bCity');
+        const titleEl = document.getElementById('bTitle');
+        if (ownerEl) ownerEl.value = p.name;
+        if (phoneEl && p.phone) phoneEl.value = p.phone;
+        if (cityEl && p.village) cityEl.value = p.village;
+        if (titleEl && !titleEl.value && p.job) titleEl.value = p.job;
+      };
+
+      document.addEventListener('DOMContentLoaded', function() {
+        buildCacheFromStore();
+        const form = document.getElementById('bizForm');
+        if (form) {
+          form.addEventListener('submit', function() {
+            if (wbPickedPhoto) {
+              const fileInput = document.getElementById('bPhoto');
+              if (fileInput && (!fileInput.files || fileInput.files.length === 0)) {
+                window._wbPendingPhoto = wbPickedPhoto;
+              }
+            }
+          }, true);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
