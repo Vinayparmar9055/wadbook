@@ -1028,6 +1028,12 @@
       <input type="text" id="customCardTitle" placeholder="શીર્ષક લખો">
     </div>
 
+    <div class="field" style="background:#fff7e0;border:1.5px solid #d4a347;border-radius:14px;padding:12px;margin-bottom:12px;">
+      <label style="font-weight:800;">🌳 Wadbook માંથી પ્રોફાઈલ પસંદ કરો</label>
+      <input type="text" id="wbPickInput" placeholder="નામ લખો (દા.ત. કરશન)" autocomplete="off" oninput="wbPickSearch()">
+      <div id="wbPickList" style="margin-top:8px;"></div>
+    </div>
+
     <div class="sec-head">મૃતકની વિગતો</div>
 
     <div class="field">
@@ -1848,5 +1854,223 @@
   </script>
   <!-- Gujarati typing engine (fixed v3) -->
   <script src="gujarati-typing.js?v=16"></script>
+  <script src="firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+  (function () {
+    var DIG = "૦૧૨૩૪૫૬૭૮૯";
+    var WEEK = ["રવિવાર", "સોમવાર", "મંગળવાર", "બુધવાર", "ગુરુવાર", "શુક્રવાર", "શનિવાર"];
+    function gu(n) { return String(n).replace(/\d/g, function (d) { return DIG[d]; }); }
+    function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+    function setVal(id, v) { var el = document.getElementById(id); if (!el) return; el.value = v || ""; try { el.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {} }
+
+    var fb = null, auth = null, db = null;
+    try {
+      if (window.firebase && window.WADBOOK_FIREBASE) {
+        try { firebase.initializeApp(window.WADBOOK_FIREBASE); } catch (e) {}
+        auth = firebase.auth(); db = firebase.firestore(); fb = true;
+      }
+    } catch (e) { fb = null; }
+
+    function sources() {
+      var out = [];
+      var own = readJSON("wadbook-v1");
+      if (own && Array.isArray(own.ps)) out.push({ key: "own", D: own });
+      var vd = readJSON("wadbook-vad-data");
+      if (vd && Array.isArray(vd.ps)) out.push({ key: "vad", D: vd });
+      return out;
+    }
+    function byId(D, id) { return D.ps.filter(function (x) { return x && String(x.id) === String(id); })[0] || null; }
+    function husbandOf(D, p) {
+      if (p.g !== "F") return null;
+      return D.ps.filter(function (x) { return x && ((p.sp && String(x.id) === String(p.sp)) || (p.id !== undefined && x.sp !== undefined && String(x.sp) === String(p.id))); })[0] || null;
+    }
+    function shakhOf(D, p) {
+      var two = (p.g === "F" && (p.s === "m" || p.s === "d"));
+      if (two) {
+        if (p.jaS) return p.jaS;
+        var h = husbandOf(D, p);
+        if (h && h.g !== "F" && h.ja) return h.ja;
+      }
+      return p.ja || D.ja || "";
+    }
+    function relOf(D, p) {
+      var h = husbandOf(D, p);
+      if (h && h.g !== "F") return h;
+      return p.f ? byId(D, p.f) : null;
+    }
+    function fullName(D, p) {
+      var r = relOf(D, p);
+      var nm = p.n + (r && r.n ? " " + r.n : "");
+      var sh = shakhOf(D, p);
+      return sh ? nm + " " + sh : nm;
+    }
+
+    var results = [];
+    window.wbPickSearch = function () {
+      var q = (document.getElementById("wbPickInput").value || "").trim().toLowerCase();
+      var box = document.getElementById("wbPickList");
+      results = [];
+      if (!q) { box.innerHTML = ""; return; }
+      var tokens = q.split(/\s+/).filter(Boolean).map(function (t) {
+        var v = [t];
+        if (t.length >= 3) v.push(t.slice(0, -1));
+        if (t.length >= 4) v.push(t.slice(0, -2));
+        return v;
+      });
+      sources().forEach(function (src) {
+        src.D.ps.forEach(function (p) {
+          if (!p || !p.n) return;
+          var nm = fullName(src.D, p);
+          var hay = (nm + " " + (p.gam || "") + " " + (p.rah || "")).toLowerCase();
+          var ok = tokens.every(function (vs) { return vs.some(function (x) { return hay.indexOf(x) >= 0; }); });
+          if (ok) results.push({ src: src, p: p, name: nm });
+        });
+      });
+      var seen = {};
+      results = results.filter(function (r) { var k = r.name + "|" + (r.p.gam || ""); if (seen[k]) return false; seen[k] = 1; return true; });
+      results.sort(function (a, b) { return (b.p.s === "d" ? 1 : 0) - (a.p.s === "d" ? 1 : 0); });
+      results = results.slice(0, 20);
+      if (!results.length) { box.innerHTML = '<div style="font-size:12.5px;color:#7a6658;font-weight:600;padding:8px;">"' + esc(q) + '" માટે કોઈ પ્રોફાઈલ મળી નથી — નીચે નામ જાતે લખી શકો.</div>'; return; }
+      box.innerHTML = results.map(function (r, i) {
+        var av = r.p.img ? '<img src="' + esc(r.p.img) + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #d4a347;">'
+          : '<div style="width:40px;height:40px;border-radius:50%;background:#f3e5d8;border:2px solid #d4a347;display:flex;align-items:center;justify-content:center;font-weight:800;color:#8b4513;">' + esc(r.p.n.charAt(0)) + '</div>';
+        return '<div onclick="wbPickSelect(' + i + ')" style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #eadbc8;border-radius:12px;padding:8px 10px;margin:6px 0;cursor:pointer;">' + av +
+          '<div><div style="font-weight:800;font-size:14.5px;">' + (r.p.s === "d" ? "સ્વ. " : "") + esc(r.name) + '</div>' +
+          '<div style="font-size:12px;color:#7a6658;font-weight:600;">' + esc(r.p.gam || r.p.rah || "") + (r.p.s === "d" ? " • સ્વર્ગવાસ" : "") + '</div></div></div>';
+      }).join("");
+    };
+
+    function ageAtDeath(p) {
+      if (!p.dod) return "";
+      var dy = parseInt(String(p.dod).slice(0, 4), 10);
+      var by = p.dob ? parseInt(String(p.dob).slice(0, 4), 10) : parseInt(p.yr, 10);
+      if (!dy || !by || dy < by) return "";
+      var a = dy - by;
+      if (p.dob) {
+        var dd = new Date(p.dod), bd = new Date(p.dob);
+        if (!isNaN(dd) && !isNaN(bd) && (dd.getMonth() < bd.getMonth() || (dd.getMonth() === bd.getMonth() && dd.getDate() < bd.getDate()))) a--;
+      }
+      return a > 0 && a < 130 ? String(a) : "";
+    }
+    function deathText(p) {
+      if (!p.dod) return "";
+      var d = new Date(p.dod + "T00:00:00");
+      if (isNaN(d)) return "";
+      var dd = ("0" + d.getDate()).slice(-2) + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + d.getFullYear();
+      return gu(dd) + ", " + WEEK[d.getDay()];
+    }
+
+    window.wbPickSelect = function (i) {
+      var r = results[i]; if (!r) return;
+      var p = r.p, D = r.src.D;
+      setVal("deadName", r.name);
+      setVal("deadJati", shakhOf(D, p));
+      setVal("deadAtak", p.sur || "");
+      setVal("villageName", p.gam || "");
+      setVal("rahethanName", p.rah || "");
+      var ag = ageAtDeath(p); if (ag) setVal("deadAge", gu(ag));
+      var dt = deathText(p); if (dt) setVal("deathDate", dt);
+      if (p.img) { try { rawUploadedDataUrl = p.img; openCropModal(p.img); } catch (e) {} }
+      document.getElementById("wbPickList").innerHTML = '<div style="font-size:13px;font-weight:800;color:#15803d;padding:6px;">✓ ' + esc(r.name) + ' પસંદ કર્યું</div>';
+      document.getElementById("wbPickInput").value = "";
+      if (p.s !== "d") askDeath(r);
+    };
+
+    // ---------- "સ્વ." નો પ્રશ્ન ----------
+    function askDeath(sel) {
+      var ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;";
+      ov.innerHTML = '<div style="background:#fffaf3;border-radius:18px;padding:18px;width:100%;max-width:380px;color:#3b0a0e;">' +
+        '<div style="font-weight:800;font-size:17px;line-height:1.5;">શું આ નામની Wadbook પ્રોફાઇલમાં નામની આગળ "સ્વ." આવી જાય?</div>' +
+        '<div style="font-size:13px;color:#57534e;font-weight:700;margin-top:6px;">' + esc(sel.name) + '</div>' +
+        '<div style="font-size:12.5px;color:#7a6658;font-weight:600;margin-top:8px;line-height:1.5;">હા કહેશો તો વિનંતી તે વ્યક્તિના વડના એડમિનને જશે. એડમિન મંજૂર કરે પછી જ પ્રોફાઇલમાં "સ્વ." (અને પત્નીમાં "ગં.સ્વ.") આવશે. કાર્ડ તમે અત્યારે બનાવી શકો છો.</div>' +
+        '<div style="display:flex;gap:10px;margin-top:14px;"><button id="wbDY" style="flex:1;padding:12px;border-radius:12px;border:0;background:#15803d;color:#fff;font-weight:800;font-size:15px;">હા</button><button id="wbDN" style="flex:1;padding:12px;border-radius:12px;border:1.5px solid #d6d3d1;background:#fff;color:#57534e;font-weight:800;font-size:15px;">ના</button></div></div>';
+      document.body.appendChild(ov);
+      function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+      ov.querySelector("#wbDN").onclick = close;
+      ov.querySelector("#wbDY").onclick = function () { close(); requestDeath(sel); };
+    }
+
+    function codesFor(sel) {
+      var D = sel.D, p = sel.p, out = [];
+      function add(c) { c = String(c || "").trim().toUpperCase(); if (c && out.indexOf(c) < 0) out.push(c); }
+      add(p.vc); add(p.vcS);
+      if (!out.length && p.vc === undefined && p.vcS === undefined) {
+        var mine = localStorage.getItem("wadbook-vad-code") || "";
+        if (mine) {
+          var same = function (x) { var a = ((x && x.ja) || "").trim(), b = (D.ja || "").trim(); return !a || !b || a === b; };
+          var dad = p.f ? byId(D, p.f) : null, hb = husbandOf(D, p);
+          var two = (p.g === "F" && (p.s === "m" || p.s === "d"));
+          var ok;
+          if (two) ok = (dad && same(dad)) || (hb && hb.g !== "F" && same(hb));
+          else ok = same((p.g === "F" && dad) ? dad : p);
+          if (ok) add(mine);
+        }
+      }
+      return out;
+    }
+
+    function applyLocal(pid) {
+      var D = readJSON("wadbook-v1");
+      if (!D || !Array.isArray(D.ps)) return false;
+      var p = byId(D, pid);
+      if (!p) return false;
+      p.s = "d";
+      try { localStorage.setItem("wadbook-v1", JSON.stringify(D)); } catch (e) { return false; }
+      return true;
+    }
+
+    async function ensureUser() {
+      if (!auth) return null;
+      var u = await new Promise(function (res) { var off = auth.onAuthStateChanged(function (x) { off(); res(x); }); });
+      if (u) return u;
+      try {
+        var pr = new firebase.auth.GoogleAuthProvider();
+        pr.setCustomParameters({ prompt: "select_account" });
+        var cr = await auth.signInWithPopup(pr);
+        return cr.user;
+      } catch (e) { return null; }
+    }
+
+    async function requestDeath(sel) {
+      var p = sel.p, D = sel.D;
+      var codes = codesFor(sel);
+      if (!codes.length) {
+        if (sel.key === "own" && applyLocal(p.id)) alert("✓ પ્રોફાઇલમાં \"સ્વ.\" આવી ગયું. Wadbook ખોલશો ત્યારે દેખાશે.");
+        else alert("આ પ્રોફાઇલમાં ફેર થઈ શક્યો નહીં.");
+        return;
+      }
+      if (!fb) { alert("વિનંતી મોકલવા માટે ઇન્ટરનેટ જોઈએ. થોડી વાર પછી ફરી પ્રયત્ન કરો."); return; }
+      var user = await ensureUser();
+      if (!user) { alert("વિનંતી મોકલવા માટે Google લોગિન જોઈએ. પહેલા Wadbook ખોલીને લોગિન કરો."); return; }
+      var rel = relOf(D, p);
+      var msgs = [];
+      for (var i = 0; i < codes.length; i++) {
+        var code = codes[i];
+        try {
+          var v = await db.collection("vads").doc(code).get();
+          if (!v.exists) { msgs.push("✕ " + code + ": આ કોડનો વડ મળ્યો નથી"); continue; }
+          if (v.data().adminUid === user.uid) {
+            if (sel.key === "own" && applyLocal(p.id)) msgs.push("✓ " + code + ": તમે એડમિન છો, પ્રોફાઇલમાં \"સ્વ.\" આવી ગયું (Wadbook ખોલશો ત્યારે દેખાશે)");
+            else msgs.push("✕ " + code + ": ફેર થઈ શક્યો નહીં");
+            continue;
+          }
+          await db.collection("vads").doc(code).collection("deathReqs").add({
+            pid: String(p.id), n: p.n, name: sel.name,
+            fatherName: rel && rel.n ? rel.n : "", village: p.gam || p.rah || "",
+            byUid: user.uid, byName: user.displayName || "", byEmail: user.email || "",
+            status: "pending", createdAt: new Date().toISOString()
+          });
+          msgs.push("⏳ " + code + ": વિનંતી એડમિનને મોકલાઈ. મંજૂર થશે ત્યારે \"સ્વ.\" આવશે");
+        } catch (e) { msgs.push("✕ " + code + ": " + ((e && e.code) || e)); }
+      }
+      alert(msgs.join("\n\n"));
+    }
+  })();
+  </script>
 </body>
 </html>

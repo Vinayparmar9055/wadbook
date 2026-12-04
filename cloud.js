@@ -276,6 +276,10 @@
       var s = await db.collection("vads").doc(myVad.code).collection("requests").where("status", "==", "pending").get();
       pendingCount = s.size;
     } catch (e) { pendingCount = 0; }
+    try {
+      var dq = await db.collection("vads").doc(myVad.code).collection("deathReqs").where("status", "==", "pending").get();
+      pendingCount += dq.size;
+    } catch (e) {}
   }
 
   async function loadMyVad() {
@@ -608,7 +612,7 @@
     function takenMap() { var t = {}; Object.keys(members).forEach(function (u) { if (members[u].personId) t[String(members[u].personId)] = u; }); return t; }
     async function render() {
       box.innerHTML = '<div style="text-align:center;font-weight:800;padding:20px">⏳ લોડ થઈ રહ્યું છે...</div>';
-      var pend = [];
+      var pend = [], deaths = [];
       members = {};
       try {
         var base = db.collection("vads").doc(myVad.code);
@@ -616,12 +620,17 @@
         var b = await base.collection("members").get();
         a.forEach(function (d) { pend.push(d.data()); });
         b.forEach(function (d) { members[d.id] = d.data(); });
+        try {
+          var dq = await base.collection("deathReqs").where("status", "==", "pending").get();
+          dq.forEach(function (d) { var o = d.data(); o.id = d.id; deaths.push(o); });
+        } catch (e2) {}
       } catch (e) {
         box.innerHTML = '<div style="font-weight:800;padding:14px">લોડ થઈ શક્યું નહીં: ' + esc((e && e.code) || e) + '</div><button id="adX" style="' + BR + '">બંધ કરો</button>';
         box.querySelector("#adX").onclick = close; return;
       }
       pend.sort(function (x, y) { return String(x.createdAt).localeCompare(String(y.createdAt)); });
-      pendingCount = pend.length;
+      deaths.sort(function (x, y) { return String(x.createdAt).localeCompare(String(y.createdAt)); });
+      pendingCount = pend.length + deaths.length;
       var mids = Object.keys(members);
       var h = '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:18px;font-weight:800">🛡️ એડમિન પેનલ</div><button id="adX" style="' + BR + '">બંધ</button></div>' +
         '<div style="font-size:13px;color:#78716c;font-weight:700;margin:4px 0 8px">' + esc(myVad.name || "") + ' • કોડ: <b style="color:#5c190d">' + esc(myVad.code) + '</b></div>' +
@@ -632,6 +641,15 @@
           '<div style="font-size:13px;color:#57534e;font-weight:700;margin:3px 0">' + [r.village ? "ગામ: " + esc(r.village) : "", r.birthYear ? "જન્મ વર્ષ: " + esc(r.birthYear) : ""].filter(Boolean).join(" • ") + '</div>' +
           '<div style="font-size:12.5px;color:#78716c;font-weight:700">' + esc(r.email || "") + ' • ' + esc(when(r.createdAt)) + '</div>' +
           '<div style="display:flex;gap:10px;margin-top:10px"><button data-ok="' + esc(r.uid) + '" style="' + BG + '">✓ મંજૂર + જોડો</button><button data-no="' + esc(r.uid) + '" style="' + BR + '">✕ નામંજૂર</button></div></div>';
+      });
+      h += '<div style="font-weight:800;margin-top:14px">🕊️ મરણ નોંધ વિનંતી (' + deaths.length + ')</div>';
+      if (!deaths.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હાલ કોઈ વિનંતી નથી.</div>';
+      deaths.forEach(function (r) {
+        h += '<div style="' + CARD + '"><div style="font-size:16px;font-weight:800">સ્વ. ' + esc(r.name || "-") + '</div>' +
+          '<div style="font-size:13px;color:#57534e;font-weight:700;margin:3px 0">' + [r.fatherName ? "પિતા: " + esc(r.fatherName) : "", r.village ? "ગામ: " + esc(r.village) : ""].filter(Boolean).join(" • ") + '</div>' +
+          '<div style="font-size:12.5px;color:#78716c;font-weight:700">વિનંતી: ' + esc(r.byName || "") + ' ' + esc(r.byEmail || "") + ' • ' + esc(when(r.createdAt)) + '</div>' +
+          '<div style="font-size:12.5px;color:#b45309;font-weight:700;margin-top:4px">મંજૂર કરશો તો પ્રોફાઇલમાં નામ આગળ "સ્વ." આવશે (પત્નીમાં "ગં.સ્વ.")</div>' +
+          '<div style="display:flex;gap:10px;margin-top:10px"><button data-dok="' + esc(r.id) + '" style="' + BG + '">✓ મંજૂર</button><button data-dno="' + esc(r.id) + '" style="' + BR + '">✕ નામંજૂર</button></div></div>';
       });
       h += '<div style="font-weight:800;margin-top:14px">વડના સભ્યો (' + mids.length + ')</div>';
       if (!mids.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હજુ કોઈ નથી.</div>';
@@ -647,6 +665,9 @@
       var all = {}; pend.forEach(function (r) { all[r.uid] = r; });
       box.querySelectorAll("button[data-ok]").forEach(function (bt) { bt.onclick = function () { approve(all[bt.getAttribute("data-ok")]); }; });
       box.querySelectorAll("button[data-no]").forEach(function (bt) { bt.onclick = function () { reject(all[bt.getAttribute("data-no")]); }; });
+      var allD = {}; deaths.forEach(function (r) { allD[r.id] = r; });
+      box.querySelectorAll("button[data-dok]").forEach(function (bt) { bt.onclick = function () { decideDeath(allD[bt.getAttribute("data-dok")], "approved"); }; });
+      box.querySelectorAll("button[data-dno]").forEach(function (bt) { bt.onclick = function () { decideDeath(allD[bt.getAttribute("data-dno")], "rejected"); }; });
       box.querySelectorAll("button[data-link]").forEach(function (bt) { bt.onclick = function () { relink(bt.getAttribute("data-link")); }; });
     }
     async function approve(r) {
@@ -670,6 +691,23 @@
       try {
         await db.collection("vads").doc(myVad.code).collection("requests").doc(r.uid).update({ status: "rejected", decidedAt: new Date().toISOString() });
         toast("✓ નામંજૂર કર્યું");
+      } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
+      render();
+    }
+    async function decideDeath(r, status) {
+      if (!r) return;
+      var p = null;
+      if (status === "approved") {
+        p = D.ps.filter(function (x) { return String(x.id) === String(r.pid) && (!r.n || x.n === r.n); })[0] || null;
+        if (!p) p = D.ps.filter(function (x) { return x.n === r.n && (!r.village || (x.gam || x.rah || "") === r.village); })[0] || null;
+        if (!p) { alert("આ નામની પ્રોફાઇલ તમારા વડમાં મળી નથી:\n" + (r.name || "")); return; }
+        if (p.s === "d") { toast("આ પ્રોફાઇલ પહેલેથી સ્વર્ગવાસ છે"); }
+      }
+      if (!confirm((status === "approved" ? "મંજૂર કરવું છે? પ્રોફાઇલમાં 'સ્વ.' આવી જશે.\n\n" : "નામંજૂર કરવું છે?\n\n") + (r.name || ""))) return;
+      try {
+        if (status === "approved" && p) { p.s = "d"; save(); }
+        await db.collection("vads").doc(myVad.code).collection("deathReqs").doc(r.id).update({ status: status, decidedAt: new Date().toISOString() });
+        toast(status === "approved" ? "✓ મંજૂર થયું, પ્રોફાઇલમાં સ્વ. આવી ગયું" : "✓ નામંજૂર કર્યું");
       } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
       render();
     }
