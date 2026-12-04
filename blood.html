@@ -657,6 +657,45 @@ function normGuj(s) {
         }
       }
 
+      // Wadbook ની પોતાની પ્રોફાઈલ (D.ps) સીધી વાંચે છે: નામ "n" માં, ગામ "gam", મોબાઈલ "mob"
+      function wbCollectWadbook(out, seen) {
+        const sources = [];
+        try {
+          const own = JSON.parse(localStorage.getItem('wadbook-v1'));
+          if (own && Array.isArray(own.ps)) sources.push(own);
+        } catch (_) {}
+        try {
+          const vd = JSON.parse(localStorage.getItem('wadbook-vad-data') || 'null');
+          if (vd && Array.isArray(vd.ps)) sources.push(vd);
+        } catch (_) {}
+        sources.forEach(function (D) {
+          const byId = function (id) { return D.ps.find(function (x) { return x && x.id == id; }); };
+          D.ps.forEach(function (p) {
+            if (!p || !p.n) return;
+            const husb = (p.g === 'F') ? D.ps.find(function (x) { return x && ((p.sp && x.id == p.sp) || (p.id !== undefined && x.sp == p.id)); }) : null;
+            const dad = p.f ? byId(p.f) : null;
+            const rel = (husb && husb.g !== 'F') ? husb : dad;
+            const married = (p.g === 'F' && (p.s === 'm' || p.s === 'd'));
+            const sh = (married && (p.jaS || (husb && husb.ja))) || p.ja || D.ja || '';
+            let name = p.n + (rel && rel.n ? ' ' + rel.n : '');
+            if (sh) name += ' ' + sh;
+            const father = dad && dad.n ? (dad.n + ((dad.ja || D.ja) ? ' ' + (dad.ja || D.ja) : '')) : '';
+            const phone = String(p.mob || '').replace(/[^0-9]/g, '').slice(-10);
+            const person = {
+              name: name,
+              photo: (p.img || '').toString(),
+              village: (p.gam || p.rah || '').toString(),
+              father: father,
+              phone: phone,
+              dob: (p.dob || '').toString(),
+              relation: sh || 'Wadbook વડ'
+            };
+            const key = (person.name + '|' + person.village + '|' + person.phone + '|' + person.relation).toLowerCase();
+            if (!seen.has(key)) { seen.add(key); out.push(person); }
+          });
+        });
+      }
+
       async function loadAllWadbookData(forceRefresh) {
         if (wbIsLoading) return;
         if (wbProfilesCache.length > 0 && !forceRefresh) return;
@@ -664,6 +703,9 @@ function normGuj(s) {
 
         const out = [];
         const seen = new Set();
+
+        // 0. Wadbook ની પોતાની પ્રોફાઈલ (સૌથી પહેલા)
+        try { wbCollectWadbook(out, seen); } catch (_) {}
 
         // 1. Scan ALL localStorage entries (any key)
         try {
