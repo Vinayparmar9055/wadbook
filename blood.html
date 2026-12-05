@@ -444,10 +444,12 @@
       console.warn('Firebase fallback to localStorage:', e);
     }
 
+    var cityInit = false;
     let donors = JSON.parse(localStorage.getItem('wadbook_blood_donors')) || [];
     let selectedBG = 'all';
     let isAdmin = false;
 
+    try { renderDonors(); } catch (e) { console.error(e); }
     if (db) {
       db.collection('wadbook_blood_donors').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
         const list = [];
@@ -531,7 +533,6 @@
       return '';
     }
 
-    let cityInit = false;
     function allDonorsList() { return getWadbookDonors().concat(donors); }
 
     function buildCityOptions() {
@@ -581,6 +582,14 @@
     function onCityChange() { buildVillageOptions(); renderDonors(); }
 
     function renderDonors() {
+      try { renderDonorsInner(); } catch (err) {
+        console.error(err);
+        const l = document.getElementById('donorList');
+        if (l) l.innerHTML = '<div class="empty-msg">લિસ્ટ બતાવવામાં ભૂલ: ' + (err && err.message ? err.message : err) + '</div>';
+      }
+    }
+
+    function renderDonorsInner() {
       const listEl = document.getElementById('donorList');
       const statsEl = document.getElementById('statsBar');
       const q = document.getElementById('searchInput').value.toLowerCase();
@@ -650,14 +659,24 @@
         village: document.getElementById('dVillage').value.trim(),
         age: document.getElementById('dAge').value,
         available: document.getElementById('dAvailable').value,
-        photo: window._wbPendingPhoto || '',
+        photo: (window._wbPendingPhoto && window._wbPendingPhoto.length < 60000) ? window._wbPendingPhoto : '',
         createdAt: Date.now()
       };
 
       try {
+        let savedOnline = false;
         if (db) {
-          await db.collection('wadbook_blood_donors').add(entry);
-        } else {
+          try {
+            await Promise.race([
+              db.collection('wadbook_blood_donors').add(entry),
+              new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
+            ]);
+            savedOnline = true;
+          } catch (fe) {
+            console.warn('Firestore add failed, saving on this phone:', fe);
+          }
+        }
+        if (!savedOnline) {
           entry.id = String(Date.now());
           donors.unshift(entry);
           localStorage.setItem('wadbook_blood_donors', JSON.stringify(donors));
@@ -668,7 +687,7 @@
         alert('તમારી રક્તદાતા તરીકે સફળતાપૂર્વક નોંધણી થઈ ગઈ છે! 🙏');
       } catch (err) {
         console.error(err);
-        alert('નોંધણી કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.');
+        alert('નોંધણી કરવામાં મુશ્કેલી આવી: ' + (err && err.message ? err.message : err));
       } finally {
         btn.disabled = false;
         btn.textContent = 'નોંધણી કરો';
