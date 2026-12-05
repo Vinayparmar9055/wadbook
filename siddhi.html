@@ -314,17 +314,9 @@
     <input type="text" id="searchInput" placeholder="નામ કે ગામ શોધો..." oninput="renderCards()">
     <select id="stdFilter" onchange="renderCards()">
       <option value="">બધા ધોરણ</option>
-      <option value="ધોરણ 10">ધોરણ 10</option>
-      <option value="ધોરણ 12">ધોરણ 12</option>
-      <option value="ગ્રેજ્યુએટ">ગ્રેજ્યુએટ</option>
-      <option value="પોસ્ટ ગ્રેજ્યુએટ">પોસ્ટ ગ્રેજ્યુએટ</option>
-      <option value="સરકારી નોકરી / અન્ય">સરકારી નોકરી / અન્ય</option>
     </select>
     <select id="yearFilter" onchange="renderCards()">
       <option value="">બધા વર્ષ</option>
-      <option value="2026">2026</option>
-      <option value="2025">2025</option>
-      <option value="2024">2024</option>
     </select>
   </div>
 
@@ -345,7 +337,7 @@
   <!-- Add Achievement Modal -->
   <div id="addModal" class="modal-overlay">
     <div class="modal-box">
-      <h2>નવી શૈક્ષણિક સિદ્ધિ ઉમેરો</h2>
+      <h2 id="modalTitle">નવી શૈક્ષણિક સિદ્ધિ ઉમેરો</h2>
       <form id="siddhiForm" onsubmit="submitForm(event)">
 
         <div class="wb-picker-box">
@@ -369,12 +361,28 @@
         </div>
         <div class="form-group">
           <label>ધોરણ / ડિગ્રી *</label>
-          <select id="fStd" required>
-            <option value="ધોરણ 10">ધોરણ 10</option>
-            <option value="ધોરણ 12">ધોરણ 12</option>
-            <option value="ગ્રેજ્યુએટ">ગ્રેજ્યુએટ</option>
-            <option value="પોસ્ટ ગ્રેજ્યુએટ">પોસ્ટ ગ્રેજ્યુએટ</option>
-            <option value="સરકારી નોકરી / અન્ય">સરકારી નોકરી / અન્ય</option>
+          <select id="fStd" required></select>
+        </div>
+        <div class="form-group">
+          <label>🏫 શાળા / કોલેજ / સંસ્થાનું નામ *</label>
+          <input type="text" id="fSchool" required placeholder="દા.ત. સરકારી હાઈસ્કૂલ / એમ.એસ. યુનિવર્સિટી">
+        </div>
+        <div class="form-group">
+          <label>📍 શાળા / કોલેજનું ગામ-શહેર</label>
+          <input type="text" id="fPlace" placeholder="દા.ત. ભાવનગર">
+        </div>
+        <div class="form-group">
+          <label>📚 પ્રવાહ / વિષય / કોર્સ</label>
+          <input type="text" id="fStream" placeholder="દા.ત. સાયન્સ, કોમર્સ, આર્ટ્સ, B.Com, B.Sc">
+        </div>
+        <div class="form-group">
+          <label>🔤 માધ્યમ</label>
+          <select id="fMedium">
+            <option value="">પસંદ કરો</option>
+            <option value="ગુજરાતી">ગુજરાતી</option>
+            <option value="અંગ્રેજી">અંગ્રેજી</option>
+            <option value="હિન્દી">હિન્દી</option>
+            <option value="અન્ય">અન્ય</option>
           </select>
         </div>
         <div class="form-group">
@@ -382,12 +390,16 @@
           <input type="text" id="fResult" required placeholder="દા.ત. 92.50% (A1 Grade)">
         </div>
         <div class="form-group">
+          <label>🏅 વિશેષ સિદ્ધિ (વૈકલ્પિક)</label>
+          <input type="text" id="fRank" placeholder="દા.ત. શાળામાં પ્રથમ, તાલુકામાં બીજો, સ્કોલરશીપ">
+        </div>
+        <div class="form-group">
           <label>વર્ષ *</label>
-          <select id="fYear" required>
-            <option value="2026">2026</option>
-            <option value="2025">2025</option>
-            <option value="2024">2024</option>
-          </select>
+          <select id="fYear" required></select>
+        </div>
+        <div class="form-group">
+          <label>📝 બે વાક્ય (વૈકલ્પિક)</label>
+          <textarea id="fNote" maxlength="150" rows="2" placeholder="ટૂંકમાં તમારી વાત કે આભાર (૧૫૦ અક્ષર સુધી)" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:0.95rem;"></textarea>
         </div>
         <div class="form-group">
           <label>વિદ્યાર્થીનો ફોટો (વૈકલ્પિક)</label>
@@ -404,23 +416,21 @@
   <!-- Hidden Canvas for Abhinandan Card Generation -->
   <canvas id="cardCanvas" width="800" height="1000" style="display:none;"></canvas>
 
-  <!-- Firebase Scripts (Online Sync) -->
-  <script src="firebase-config.js"></script>
-  <!-- Wadbook Cloud & Samaj Data Sync -->
-  <script src="samaj-data.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="cloud.js?v=7"></script>
-
+  <!-- Firebase Scripts (સાચો ક્રમ: app -> auth -> firestore -> config) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="samaj-data.js"></script>
 
   <script>
     // Initialize Firestore if available
     let db = null;
     try {
       if (typeof firebase !== 'undefined') {
-        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
-          firebase.initializeApp(firebaseConfig);
+        const cfg = window.WADBOOK_FIREBASE || (typeof firebaseConfig !== 'undefined' ? firebaseConfig : null);
+        if (!firebase.apps.length && cfg) {
+          firebase.initializeApp(cfg);
         }
         if (firebase.apps.length) {
           db = firebase.firestore();
@@ -429,6 +439,49 @@
     } catch (e) {
       console.warn('Firebase init fallback to localStorage:', e);
     }
+
+    // ધોરણ / વર્ષની યાદી (ધોરણ 1 થી 12, ડિપ્લોમા, ડિગ્રી...)
+    const STD_LIST = [];
+    for (let i = 1; i <= 12; i++) STD_LIST.push('ધોરણ ' + i);
+    STD_LIST.push('ITI / ડિપ્લોમા', 'ગ્રેજ્યુએટ', 'પોસ્ટ ગ્રેજ્યુએટ', 'PhD / સંશોધન', 'સરકારી નોકરી / અન્ય');
+    (function fillLists() {
+      const optHtml = STD_LIST.map(s => `<option value="${s}">${s}</option>`).join('');
+      document.getElementById('fStd').innerHTML = optHtml;
+      document.getElementById('stdFilter').insertAdjacentHTML('beforeend', optHtml);
+      const yNow = new Date().getFullYear();
+      let yHtml = '';
+      for (let y = yNow; y >= 2020; y--) yHtml += `<option value="${y}">${y}</option>`;
+      document.getElementById('fYear').innerHTML = yHtml;
+      document.getElementById('yearFilter').insertAdjacentHTML('beforeend', yHtml);
+    })();
+
+    // કોણે ઉમેર્યું તે ઓળખ (Google login હોય તો uid, નહિ તો આ ફોનની યાદી)
+    let currentUid = '';
+    function getMine() { try { return JSON.parse(localStorage.getItem('wadbook_siddhi_mine') || '[]'); } catch (_) { return []; } }
+    function addMine(id) { const m = getMine(); if (!m.includes(String(id))) { m.push(String(id)); localStorage.setItem('wadbook_siddhi_mine', JSON.stringify(m)); } }
+    function canEdit(item) {
+      if (isAdmin) return true;
+      if (item.owner && currentUid && item.owner === currentUid) return true;
+      return getMine().includes(String(item.id));
+    }
+    try {
+      if (typeof firebase !== 'undefined' && firebase.auth && firebase.apps.length) {
+        firebase.auth().onAuthStateChanged(u => { currentUid = u ? u.uid : ''; try { renderCards(); } catch (_) {} });
+      }
+    } catch (_) {}
+
+    // પિતાનું નામ નામમાં પહેલેથી હોય તો ફરી બતાવવું નહિ
+    function fatherShown(item) {
+      const f = String(item.father || '').trim();
+      if (!f) return '';
+      const first = f.split(/\s+/)[0].toLowerCase();
+      const nm = String(item.name || '').toLowerCase();
+      if (first.length >= 3 && nm.includes(first)) return '';
+      return f;
+    }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    let editingId = null;
+    let editingPhoto = '';
 
     // Remove old demo entry if saved in localStorage
     let localData = JSON.parse(localStorage.getItem('wadbook_siddhi')) || [];
@@ -492,7 +545,7 @@
         if (item.status !== currentTab) return false;
         if (std && item.std !== std) return false;
         if (year && item.year !== year) return false;
-        if (search && !item.name.toLowerCase().includes(search) && !item.village.toLowerCase().includes(search)) return false;
+        if (search && !String(item.name || '').toLowerCase().includes(search) && !String(item.village || '').toLowerCase().includes(search) && !String(item.school || '').toLowerCase().includes(search)) return false;
         return true;
       });
 
@@ -508,15 +561,20 @@
             <img class="student-photo" src="${item.photo || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.name) + '&background=f3e6d0&color=6b2d1b'}" alt="Photo">
             <div class="student-info">
               <h3>${item.name}</h3>
-              <p>પિતા: ${item.father}</p>
-              <p>ગામ: ${item.village}</p>
+              ${fatherShown(item) ? `<p>પિતા: ${esc(fatherShown(item))}</p>` : ''}
+              <p>ગામ: ${esc(item.village)}</p>
+              ${item.school ? `<p>🏫 ${esc(item.school)}${item.place ? ' (' + esc(item.place) + ')' : ''}</p>` : ''}
+              ${(item.stream || item.medium) ? `<p>📚 ${esc([item.stream, item.medium ? item.medium + ' માધ્યમ' : ''].filter(Boolean).join(' • '))}</p>` : ''}
             </div>
           </div>
-          <div class="result-badge">${item.std} — ${item.result}</div>
+          <div class="result-badge">${item.std} — ${esc(item.result)}</div>
+          ${item.rank ? `<div style="margin:8px 0 0;font-weight:800;color:#9a3412;font-size:0.9rem">🏅 ${esc(item.rank)}</div>` : ''}
+          ${item.note ? `<div style="margin:6px 0 0;font-size:0.85rem;color:#6e5c52;font-style:italic">“${esc(item.note)}”</div>` : ''}
           <div class="card-actions">
             ${item.status === 'approved' ? `
               <button class="btn btn-card" onclick="downloadAbhinandanCard('${item.id}')">🎉 અભિનંદન કાર્ડ</button>
             ` : ''}
+            ${canEdit(item) ? `<button class="btn btn-card" style="background:#1565c0;flex:0.6;" onclick="editEntry('${item.id}')">✏️ સુધારો</button>` : ''}
             ${isAdmin && item.status === 'pending' ? `
               <button class="btn btn-approve" onclick="updateStatus('${item.id}', 'approved')">✓ મંજૂર કરો</button>
               <button class="btn btn-reject" onclick="deleteEntry('${item.id}')">✕ રદ કરો</button>
@@ -533,6 +591,27 @@
     function closeModal() {
       document.getElementById('addModal').classList.remove('open');
       document.getElementById('siddhiForm').reset();
+      editingId = null; editingPhoto = '';
+      document.getElementById('modalTitle').textContent = 'નવી શૈક્ષણિક સિદ્ધિ ઉમેરો';
+      document.getElementById('submitBtn').textContent = 'સબમિટ કરો';
+      const pb = document.querySelector('.wb-picker-box'); if (pb) pb.style.display = '';
+      const tag = document.getElementById('wbSelectedTag'); if (tag) { tag.style.display = 'none'; tag.textContent = ''; }
+    }
+
+    function editEntry(id) {
+      const item = achievements.find(a => String(a.id) === String(id));
+      if (!item || !canEdit(item)) return;
+      editingId = String(id);
+      editingPhoto = item.photo || '';
+      openModal();
+      document.getElementById('modalTitle').textContent = '✏️ સિદ્ધિમાં સુધારો કરો';
+      document.getElementById('submitBtn').textContent = 'સુધારો સેવ કરો';
+      const pb = document.querySelector('.wb-picker-box'); if (pb) pb.style.display = 'none';
+      const set = (k, v) => { const el = document.getElementById(k); if (el) el.value = v || ''; };
+      set('fName', item.name); set('fFather', item.father); set('fVillage', item.village);
+      set('fStd', item.std); set('fSchool', item.school); set('fPlace', item.place);
+      set('fStream', item.stream); set('fMedium', item.medium); set('fResult', item.result);
+      set('fRank', item.rank); set('fYear', item.year); set('fNote', item.note);
     }
 
     // Compress image before saving to Firestore (keeps size small & fast)
@@ -564,35 +643,77 @@
       const file = document.getElementById('fPhoto').files[0] || (window._wbPendingPhoto ? { _wbDataUrl: window._wbPendingPhoto } : null);
 
       const saveEntry = async (photoBase64) => {
-        const newEntry = {
-          name: document.getElementById('fName').value.trim(),
-          father: document.getElementById('fFather').value.trim(),
-          village: document.getElementById('fVillage').value.trim(),
-          std: document.getElementById('fStd').value,
-          result: document.getElementById('fResult').value.trim(),
-          year: document.getElementById('fYear').value,
-          photo: photoBase64,
-          status: isAdmin ? 'approved' : 'pending',
-          createdAt: Date.now()
+        const val = k => (document.getElementById(k) ? document.getElementById(k).value.trim() : '');
+        const fields = {
+          name: val('fName'),
+          father: val('fFather'),
+          village: val('fVillage'),
+          std: val('fStd'),
+          school: val('fSchool'),
+          place: val('fPlace'),
+          stream: val('fStream'),
+          medium: val('fMedium'),
+          result: val('fResult'),
+          rank: val('fRank'),
+          year: val('fYear'),
+          note: val('fNote')
         };
+        if (photoBase64 && photoBase64.length > 200000) photoBase64 = '';
 
         try {
+          if (editingId) {
+            const upd = Object.assign({}, fields);
+            if (photoBase64) upd.photo = photoBase64;
+            let online = false;
+            if (db) {
+              try {
+                await Promise.race([
+                  db.collection('wadbook_siddhi').doc(String(editingId)).update(upd),
+                  new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
+                ]);
+                online = true;
+              } catch (fe) { console.warn('Firestore update failed:', fe); }
+            }
+            const idx = achievements.findIndex(a => String(a.id) === String(editingId));
+            if (idx !== -1) { Object.assign(achievements[idx], upd); saveLocal(); }
+            renderCards();
+            closeModal();
+            alert(online || !db ? 'સુધારો સેવ થઈ ગયો!' : 'સુધારો આ ફોનમાં સેવ થયો, ઓનલાઈન સેવ થઈ શક્યો નહીં.');
+            return;
+          }
+
+          const newEntry = Object.assign({}, fields, {
+            photo: photoBase64,
+            owner: currentUid || '',
+            status: isAdmin ? 'approved' : 'pending',
+            createdAt: Date.now()
+          });
+          let savedOnline = false;
           if (db) {
-            await db.collection('wadbook_siddhi').add(newEntry);
-          } else {
+            try {
+              const ref = await Promise.race([
+                db.collection('wadbook_siddhi').add(newEntry),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
+              ]);
+              if (ref && ref.id) addMine(ref.id);
+              savedOnline = true;
+            } catch (fe) { console.warn('Firestore add failed, saving on this phone:', fe); }
+          }
+          if (!savedOnline) {
             newEntry.id = String(Date.now());
+            addMine(newEntry.id);
             achievements.unshift(newEntry);
             saveLocal();
             renderCards();
           }
           closeModal();
-          alert(isAdmin ? 'સિદ્ધિ ઓનલાઈન સેવ થઈ ગઈ!' : 'તમારી માહિતી મોકલાઈ ગઈ છે. એડમિન મંજૂરી બાદ બધાને દેખાશે.');
+          alert(isAdmin ? 'સિદ્ધિ સેવ થઈ ગઈ!' : 'તમારી માહિતી મોકલાઈ ગઈ છે. એડમિન મંજૂરી બાદ બધાને દેખાશે.');
         } catch (err) {
           console.error(err);
-          alert('સેવ કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.');
+          alert('સેવ કરવામાં મુશ્કેલી આવી: ' + (err && err.message ? err.message : err));
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'સબમિટ કરો';
+          submitBtn.textContent = editingId ? 'સુધારો સેવ કરો' : 'સબમિટ કરો';
         }
       };
 
@@ -664,7 +785,8 @@
 
         ctx.fillStyle = '#6e5c52';
         ctx.font = '28px sans-serif';
-        ctx.fillText('પિતા: ' + item.father + '  |  ગામ: ' + item.village, 400, 615);
+        const fs = fatherShown(item);
+        ctx.fillText((fs ? 'પિતા: ' + fs + '  |  ' : '') + 'ગામ: ' + item.village, 400, 615);
 
         ctx.fillStyle = '#6b2d1b';
         ctx.fillRect(150, 665, 500, 90);
@@ -672,14 +794,24 @@
         ctx.font = 'bold 34px sans-serif';
         ctx.fillText(item.std + ' : ' + item.result, 400, 722);
 
+        const fitText = (txt, y, px, bold, color) => {
+          let size = px;
+          ctx.fillStyle = color;
+          do { ctx.font = (bold ? 'bold ' : '') + size + 'px sans-serif'; size -= 1; } while (ctx.measureText(txt).width > 640 && size > 14);
+          ctx.fillText(txt, 400, y);
+        };
+        let yy = 795;
+        if (item.school) { fitText('🏫 ' + item.school + (item.place ? ' (' + item.place + ')' : ''), yy, 26, false, '#2c1e16'); yy += 34; }
+        if (item.rank) { fitText('🏅 ' + item.rank, yy, 28, true, '#9a3412'); yy += 38; }
+        yy = Math.max(yy + 10, 850);
         ctx.fillStyle = '#2c1e16';
-        ctx.font = '26px sans-serif';
-        ctx.fillText('આપની આ ઉજ્જવળ સફળતા બદલ સમગ્ર સમાજ તરફથી', 400, 825);
-        ctx.fillText('હાર્દિક શુભેચ્છાઓ અને ઉજ્જવળ ભવિષ્યની કામના.', 400, 865);
+        ctx.font = '24px sans-serif';
+        ctx.fillText('આપની આ ઉજ્જવળ સફળતા બદલ સમગ્ર સમાજ તરફથી', 400, yy);
+        ctx.fillText('હાર્દિક શુભેચ્છાઓ અને ઉજ્જવળ ભવિષ્યની કામના.', 400, yy + 36);
 
         ctx.fillStyle = '#c8963e';
-        ctx.font = 'bold 26px sans-serif';
-        ctx.fillText('— Wadbook પરિવાર —', 400, 930);
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText('— Wadbook પરિવાર —', 400, 940);
 
         const link = document.createElement('a');
         link.download = `Abhinandan_${item.name}.png`;
