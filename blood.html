@@ -330,6 +330,10 @@
   <!-- Search & Blood Group Filter -->
   <div class="filter-wrap">
     <input type="text" id="searchInput" class="search-box" placeholder="નામ, ગામ કે શહેર શોધો..." oninput="renderDonors()">
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <select id="cityFilter" class="search-box" style="margin-bottom:0;flex:1;" onchange="onCityChange()"></select>
+      <select id="villageFilter" class="search-box" style="margin-bottom:0;flex:1;" onchange="renderDonors()"></select>
+    </div>
     <div class="bg-chips">
       <button class="chip active" onclick="setBG('all', this)">બધા</button>
       <button class="chip" onclick="setBG('A+', this)">A+</button>
@@ -476,12 +480,117 @@
       renderDonors();
     }
 
+    // ---- Wadbook માંથી બ્લડ ડોનર (ફક્ત પુરુષ, હયાત, જેમણે "હા" કહ્યું) ----
+    function normTxt(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+    function getWadbookDonors() {
+      const out = [];
+      const seen = new Set();
+      ['wadbook-v1', 'wadbook-vad-data'].forEach(function (k) {
+        let D = null;
+        try { D = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) {}
+        if (!D || !Array.isArray(D.ps)) return;
+        D.ps.forEach(function (p) {
+          if (!p || !p.n || p.bd !== 'yes' || !p.bg) return;
+          if (p.g === 'F' || p.s === 'd') return;
+          const dad = p.f ? D.ps.find(function (x) { return x && x.id == p.f; }) : null;
+          const sh = p.ja || D.ja || '';
+          const name = p.n + (dad && dad.n ? ' ' + dad.n : '') + (sh ? ' ' + sh : '');
+          const phone = String(p.mob || '').replace(/[^0-9]/g, '').slice(-10);
+          const yrM = String(p.yr || p.dob || '').match(/(\d{4})/);
+          const age = yrM ? (new Date().getFullYear() - Number(yrM[1])) : '';
+          const key = (name + '|' + phone + '|' + p.bg).toLowerCase();
+          if (seen.has(key)) return;
+          seen.add(key);
+          out.push({
+            id: 'wb_' + k + '_' + p.id,
+            name: name,
+            bloodGroup: p.bg,
+            phone: phone,
+            city: (p.rah || '').trim(),
+            village: (p.gam || '').trim(),
+            age: age,
+            available: 'yes',
+            photo: (p.img || '').toString(),
+            fromWadbook: true
+          });
+        });
+      });
+      return out;
+    }
+
+    // જોનારનું શહેર = તેની પોતાની પ્રોફાઈલનું "હાલ રહેઠાણ"
+    function getViewerCity() {
+      try {
+        const D = JSON.parse(localStorage.getItem('wadbook-v1') || 'null');
+        if (D && Array.isArray(D.ps) && D.me) {
+          const me = D.ps.find(function (x) { return x && x.id == D.me; });
+          if (me && me.rah) return me.rah.trim();
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    let cityInit = false;
+    function allDonorsList() { return getWadbookDonors().concat(donors); }
+
+    function buildCityOptions() {
+      const cs = document.getElementById('cityFilter');
+      const vs = document.getElementById('villageFilter');
+      if (!cs || !vs) return;
+      const all = allDonorsList();
+      const cities = [];
+      all.forEach(function (d) {
+        const c = (d.city || '').trim();
+        if (c && !cities.some(function (x) { return normTxt(x) === normTxt(c); })) cities.push(c);
+      });
+      cities.sort(function (a, b) { return a.localeCompare(b, 'gu'); });
+      const keep = cs.value;
+      const mine = getViewerCity();
+      cs.innerHTML = cities.map(function (c) { return '<option value="' + c.replace(/"/g, '&quot;') + '">' + c + '</option>'; }).join('');
+      if (!cities.length) cs.innerHTML = '<option value="">શહેર નથી</option>';
+      if (!cityInit) {
+        const m = cities.find(function (c) { return mine && normTxt(c) === normTxt(mine); });
+        if (m) cs.value = m;
+        else if (mine) {
+          // પોતાના શહેરમાં હજુ કોઈ ડોનર નથી, તો પણ પોતાનું શહેર બતાવો
+          cs.insertAdjacentHTML('afterbegin', '<option value="' + mine.replace(/"/g, '&quot;') + '">' + mine + '</option>');
+          cs.value = mine;
+        }
+        cityInit = true;
+      } else if (keep) { cs.value = keep; }
+      buildVillageOptions();
+    }
+
+    function buildVillageOptions() {
+      const cs = document.getElementById('cityFilter');
+      const vs = document.getElementById('villageFilter');
+      const city = normTxt(cs.value);
+      const vill = [];
+      allDonorsList().forEach(function (d) {
+        if (normTxt(d.city) !== city) return;
+        const v = (d.village || '').trim();
+        if (v && !vill.some(function (x) { return normTxt(x) === normTxt(v); })) vill.push(v);
+      });
+      vill.sort(function (a, b) { return a.localeCompare(b, 'gu'); });
+      const keep = vs.value;
+      vs.innerHTML = '<option value="">બધા ગામ</option>' + vill.map(function (v) { return '<option value="' + v.replace(/"/g, '&quot;') + '">' + v + '</option>'; }).join('');
+      if (keep && vill.indexOf(keep) >= 0) vs.value = keep;
+    }
+
+    function onCityChange() { buildVillageOptions(); renderDonors(); }
+
     function renderDonors() {
       const listEl = document.getElementById('donorList');
       const statsEl = document.getElementById('statsBar');
       const q = document.getElementById('searchInput').value.toLowerCase();
+      buildCityOptions();
+      const cityNow = normTxt(document.getElementById('cityFilter').value);
+      const villNow = normTxt(document.getElementById('villageFilter').value);
 
-      const filtered = donors.filter(d => {
+      const filtered = allDonorsList().filter(d => {
+        if (cityNow && normTxt(d.city) !== cityNow) return false;
+        if (villNow && normTxt(d.village) !== villNow) return false;
         if (selectedBG !== 'all' && d.bloodGroup !== selectedBG) return false;
         if (q) {
           const text = `${d.name} ${d.city} ${d.village || ''} ${d.bloodGroup}`.toLowerCase();
@@ -506,16 +615,16 @@
             <div class="donor-info">
               <h3>${d.name}</h3>
               <p>📍 શહેર: <b>${d.city}</b>${d.village ? ` (ગામ: ${d.village})` : ''}</p>
-              <p>🎂 ઉંમર: ${d.age} વર્ષ  |  📞 ${d.phone}</p>
+              <p>${d.age ? `🎂 ઉંમર: ${d.age} વર્ષ  |  ` : ''}${d.phone ? `📞 ${d.phone}` : ''}</p>
               <span class="avail-badge ${d.available === 'no' ? 'avail-no' : 'avail-yes'}">
                 ${d.available === 'no' ? '⏸️ હાલ ઉપલબ્ધ નથી' : '✅ રક્તદાન માટે ઉપલબ્ધ'}
               </span>
             </div>
           </div>
           <div class="card-actions">
-            <a class="btn btn-call" href="tel:${d.phone}">📞 કોલ કરો</a>
-            <a class="btn btn-wa" href="https://wa.me/91${d.phone}?text=${waMsg}" target="_blank">💬 WhatsApp</a>
-            ${isAdmin ? `<button class="btn btn-del" onclick="deleteDonor('${d.id}')">🗑️</button>` : ''}
+            ${d.phone ? `<a class="btn btn-call" href="tel:${d.phone}">📞 કોલ કરો</a>
+            <a class="btn btn-wa" href="https://wa.me/91${d.phone}?text=${waMsg}" target="_blank">💬 WhatsApp</a>` : ''}
+            ${(isAdmin && !d.fromWadbook) ? `<button class="btn btn-del" onclick="deleteDonor('${d.id}')">🗑️</button>` : ''}
           </div>
         </div>`;
       }).join('');

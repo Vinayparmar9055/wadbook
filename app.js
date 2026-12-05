@@ -466,6 +466,7 @@ function openProfileForm(title, v, isRoot, cb){
     <label>સ્થિતિ<select id="f_s" onchange="toggleStatusRows(this.value)">${Object.entries(ST).map(([a,b])=>`<option value="${a}" ${(v.s||"m")==a?"selected":""}>${b[1]}</option>`).join("")}</select></label>
     <label>બ્લડ ગ્રુપ<select id="f_bg">${selOpts(BLOOD,v.bg)}</select></label>
   </div>
+  <label id="bdBox" style="display:none">🩸 બ્લડ ડોનર લિસ્ટમાં નામ બતાવવું છે?<select id="f_bd"><option value="" ${v.bd!="yes"?"selected":""}>ના, નથી બતાવવું</option><option value="yes" ${v.bd=="yes"?"selected":""}>હા, બ્લડ ડોનરમાં બતાવો</option></select></label>
   <div class="g2">
     <label>મૂળ વતન - ગામ<input id="f_gam" type="text" value="${esc(v.gam||"")}" placeholder="મૂળ ગામ લખો"></label>
     <label>હાલ રહેઠાણ<input id="f_rah" type="text" value="${esc(v.rah||"")}" placeholder="હાલનું શહેર / ગામ લખો"></label>
@@ -542,6 +543,7 @@ function openProfileForm(title, v, isRoot, cb){
  </div>`;
 
  $("#sh").hidden=false;
+ try{const tb=()=>{const bx=$("#bdBox");if(bx)bx.style.display=($("#f_bg").value&&$("#f_g").value!="F")?"block":"none";};$("#f_bg").addEventListener("change",tb);$("#f_g").addEventListener("change",tb);tb();}catch(e){}
  try{$("#f_g").addEventListener("change",toggleVcRows);$("#f_s").addEventListener("change",toggleVcRows);toggleVcRows();}catch(e){}
  try{history.pushState({modal:1},"");}catch(e){}
  let busy=false;
@@ -562,6 +564,7 @@ function openProfileForm(title, v, isRoot, cb){
    g:$("#f_g").value,
    s:$("#f_s").value,
    bg:$("#f_bg").value,
+   bd:($("#f_bg").value&&$("#f_g").value!="F"&&$("#f_bd")&&$("#f_bd").value=="yes")?"yes":"",
    mob:$("#f_mob").value.trim(),
    edu:$("#f_edu").value.trim(),
    gam:$("#f_gam").value.trim(),
