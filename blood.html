@@ -419,22 +419,20 @@
     </div>
   </div>
 
-  <!-- Firebase Scripts -->
-  <script src="firebase-config.js"></script>
-  <!-- Wadbook Cloud & Samaj Data Sync -->
-  <script src="samaj-data.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="cloud.js?v=7"></script>
-
+  <!-- Firebase Scripts (સાચો ક્રમ: app -> auth -> firestore -> config) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="samaj-data.js"></script>
 
   <script>
     let db = null;
     try {
       if (typeof firebase !== 'undefined') {
-        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
-          firebase.initializeApp(firebaseConfig);
+        const cfg = window.WADBOOK_FIREBASE || (typeof firebaseConfig !== 'undefined' ? firebaseConfig : null);
+        if (!firebase.apps.length && cfg) {
+          firebase.initializeApp(cfg);
         }
         if (firebase.apps.length) {
           db = firebase.firestore();
@@ -450,6 +448,7 @@
     let isAdmin = false;
 
     try { renderDonors(); } catch (e) { console.error(e); }
+    loadCloudDonors();
     if (db) {
       db.collection('wadbook_blood_donors').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
         const list = [];
@@ -533,7 +532,57 @@
       return '';
     }
 
-    function allDonorsList() { return getWadbookDonors().concat(donors); }
+    var cloudDonors = [];
+    var cloudLoaded = false;
+
+    function mapDonors(ps, ja, tag) {
+      const out = [];
+      const seen = new Set();
+      ps.forEach(function (p) {
+        if (!p || !p.n || p.bd !== 'yes' || !p.bg) return;
+        if (p.g === 'F' || p.s === 'd') return;
+        const dad = p.f ? ps.find(function (x) { return x && x.id == p.f; }) : null;
+        const sh = p.ja || ja || '';
+        const name = p.n + (dad && dad.n ? ' ' + dad.n : '') + (sh ? ' ' + sh : '');
+        const phone = String(p.mob || '').replace(/[^0-9]/g, '').slice(-10);
+        const yrM = String(p.yr || p.dob || '').match(/(\d{4})/);
+        const age = yrM ? (new Date().getFullYear() - Number(yrM[1])) : '';
+        const key = (name + '|' + phone + '|' + p.bg).toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({
+          id: tag + '_' + p.id, name: name, bloodGroup: p.bg, phone: phone,
+          city: (p.rah || '').trim(), village: (p.gam || '').trim(),
+          age: age, available: 'yes', photo: (p.img || '').toString(), fromWadbook: true
+        });
+      });
+      return out;
+    }
+
+    // વડની ઓનલાઈન પ્રોફાઈલ (બધા સભ્યોની) માંથી ડોનર લાવે છે
+    function loadCloudDonors() {
+      try {
+        if (!db || !firebase.auth) return;
+        firebase.auth().onAuthStateChanged(async function (u) {
+          if (!u) return;
+          const code = localStorage.getItem('wadbook-vad-mode') || localStorage.getItem('wadbook-vad-code') || '';
+          if (!code) return;
+          try {
+            const snap = await db.collection('vads').doc(code).collection('people').get();
+            const ps = [];
+            snap.forEach(function (d) { ps.push(d.data()); });
+            if (!ps.length) return;
+            let ja = '';
+            try { const m = await db.collection('vads').doc(code).collection('meta').doc('tree').get(); if (m.exists) ja = m.data().ja || ''; } catch (_) {}
+            cloudDonors = mapDonors(ps, ja, 'cl');
+            cloudLoaded = true;
+            renderDonors();
+          } catch (e) { console.warn('vad donors load failed', e); }
+        });
+      } catch (e) { console.warn(e); }
+    }
+
+    function allDonorsList() { return (cloudLoaded ? cloudDonors : getWadbookDonors()).concat(donors); }
 
     function buildCityOptions() {
       const cs = document.getElementById('cityFilter');
