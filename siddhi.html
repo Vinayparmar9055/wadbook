@@ -664,7 +664,7 @@
           if (editingId) {
             const upd = Object.assign({}, fields);
             if (photoBase64) upd.photo = photoBase64;
-            let online = false;
+            let online = false, onlineErr = '';
             if (db) {
               try {
                 await Promise.race([
@@ -672,13 +672,13 @@
                   new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
                 ]);
                 online = true;
-              } catch (fe) { console.warn('Firestore update failed:', fe); }
+              } catch (fe) { console.warn('Firestore update failed:', fe); onlineErr = (fe && (fe.code || fe.message)) || 'error'; }
             }
             const idx = achievements.findIndex(a => String(a.id) === String(editingId));
             if (idx !== -1) { Object.assign(achievements[idx], upd); saveLocal(); }
             renderCards();
             closeModal();
-            alert(online || !db ? 'સુધારો સેવ થઈ ગયો!' : 'સુધારો આ ફોનમાં સેવ થયો, ઓનલાઈન સેવ થઈ શક્યો નહીં.');
+            alert(online || !db ? 'સુધારો સેવ થઈ ગયો!' : 'સુધારો આ ફોનમાં સેવ થયો, ઓનલાઈન સેવ થઈ શક્યો નહીં.\nકારણ: ' + onlineErr);
             return;
           }
 
@@ -688,7 +688,7 @@
             status: isAdmin ? 'approved' : 'pending',
             createdAt: Date.now()
           });
-          let savedOnline = false;
+          let savedOnline = false, addErr = '';
           if (db) {
             try {
               const ref = await Promise.race([
@@ -697,7 +697,7 @@
               ]);
               if (ref && ref.id) addMine(ref.id);
               savedOnline = true;
-            } catch (fe) { console.warn('Firestore add failed, saving on this phone:', fe); }
+            } catch (fe) { console.warn('Firestore add failed, saving on this phone:', fe); addErr = (fe && (fe.code || fe.message)) || 'error'; }
           }
           if (!savedOnline) {
             newEntry.id = String(Date.now());
@@ -707,7 +707,7 @@
             renderCards();
           }
           closeModal();
-          alert(isAdmin ? 'સિદ્ધિ સેવ થઈ ગઈ!' : 'તમારી માહિતી મોકલાઈ ગઈ છે. એડમિન મંજૂરી બાદ બધાને દેખાશે.');
+          alert((savedOnline || !db ? '' : '⚠️ ઓનલાઈન સેવ થયું નથી, ફક્ત આ ફોનમાં સેવ થયું (કારણ: ' + addErr + ')\n\n') + (isAdmin ? 'સિદ્ધિ સેવ થઈ ગઈ!' : 'તમારી માહિતી મોકલાઈ ગઈ છે. એડમિન મંજૂરી બાદ બધાને દેખાશે.'));
         } catch (err) {
           console.error(err);
           alert('સેવ કરવામાં મુશ્કેલી આવી: ' + (err && err.message ? err.message : err));
@@ -728,27 +728,28 @@
     }
 
     async function updateStatus(id, status) {
+      let err = '';
       if (db) {
-        await db.collection('wadbook_siddhi').doc(String(id)).update({ status });
-      } else {
-        const idx = achievements.findIndex(a => String(a.id) === String(id));
-        if (idx !== -1) {
-          achievements[idx].status = status;
-          saveLocal();
-          renderCards();
-        }
+        try { await db.collection('wadbook_siddhi').doc(String(id)).update({ status }); }
+        catch (e) { console.warn('status update failed', e); err = (e && (e.code || e.message)) || 'error'; }
       }
+      const idx = achievements.findIndex(a => String(a.id) === String(id));
+      if (idx !== -1) { achievements[idx].status = status; saveLocal(); }
+      renderCards();
+      if (err) alert('⚠️ મંજૂરી ઓનલાઈન સેવ થઈ નથી, ફક્ત આ ફોનમાં બદલાઈ (કારણ: ' + err + ')\nબીજા લોકોને દેખાવા માટે Firebase rules સુધારવા પડશે.');
     }
 
     async function deleteEntry(id) {
       if (!confirm('શું તમે આ એન્ટ્રી કાઢી નાખવા માંગો છો?')) return;
+      let err = '';
       if (db) {
-        await db.collection('wadbook_siddhi').doc(String(id)).delete();
-      } else {
-        achievements = achievements.filter(a => String(a.id) !== String(id));
-        saveLocal();
-        renderCards();
+        try { await db.collection('wadbook_siddhi').doc(String(id)).delete(); }
+        catch (e) { console.warn('delete failed', e); err = (e && (e.code || e.message)) || 'error'; }
       }
+      achievements = achievements.filter(a => String(a.id) !== String(id));
+      saveLocal();
+      renderCards();
+      if (err) alert('⚠️ ઓનલાઈન કાઢી શકાયું નથી, ફક્ત આ ફોનમાંથી કાઢ્યું (કારણ: ' + err + ')\nFirebase rules સુધારવા પડશે.');
     }
 
     // Generate & Download Abhinandan Card Image
