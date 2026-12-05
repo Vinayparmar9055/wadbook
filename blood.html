@@ -354,70 +354,6 @@
     <div class="empty-msg">રક્તદાતાઓની માહિતી લોડ થઈ રહી છે...</div>
   </div>
 
-  <!-- Floating Add Button -->
-  <button class="fab-add" onclick="openModal()">+ રક્તદાતા બનો</button>
-
-  <!-- Add Donor Modal -->
-  <div id="addModal" class="modal-overlay">
-    <div class="modal-box">
-      <h2>🩸 રક્તદાતા તરીકે નામ નોંધાવો</h2>
-      <form id="donorForm" onsubmit="submitDonor(event)">
-
-        <div class="wb-picker-box">
-          <div class="wb-picker-label">🌳 Wadbook માંથી પ્રોફાઈલ / સભ્ય પસંદ કરો</div>
-          <input type="text" id="wbPickerSearch" class="wb-picker-input" placeholder="નામ કે ગામ લખીને શોધો..." oninput="wbSearchProfiles()" onfocus="wbSearchProfiles()">
-          <div id="wbPickerResults" class="wb-picker-results"></div>
-          <div id="wbSelectedTag" class="wb-selected-tag"></div>
-        </div>
-
-        <div class="form-group">
-          <label>પૂરું નામ *</label>
-          <input type="text" id="dName" required placeholder="પૂરું નામ લખો">
-        </div>
-        <div class="form-group">
-          <label>બ્લડ ગ્રુપ *</label>
-          <select id="dBloodGroup" required>
-            <option value="">બ્લડ ગ્રુપ પસંદ કરો</option>
-            <option value="A+">A+</option>
-            <option value="A-">A-</option>
-            <option value="B+">B+</option>
-            <option value="B-">B-</option>
-            <option value="O+">O+</option>
-            <option value="O-">O-</option>
-            <option value="AB+">AB+</option>
-            <option value="AB-">AB-</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>મોબાઇલ નંબર (10 અંક) *</label>
-          <input type="tel" id="dPhone" required pattern="[0-9]{10}" maxlength="10" placeholder="દા.ત. 9876543210">
-        </div>
-        <div class="form-group">
-          <label>હાલનું શહેર / વિસ્તાર *</label>
-          <input type="text" id="dCity" required placeholder="હાલનું શહેર / વિસ્તાર લખો">
-        </div>
-        <div class="form-group">
-          <label>મૂળ ગામ (વૈકલ્પિક)</label>
-          <input type="text" id="dVillage" placeholder="મૂળ ગામ લખો">
-        </div>
-        <div class="form-group">
-          <label>ઉંમર (વર્ષ) *</label>
-          <input type="number" id="dAge" required min="18" max="65" placeholder="18 થી 65">
-        </div>
-        <div class="form-group">
-          <label>રક્તદાન માટે ઉપલબ્ધતા</label>
-          <select id="dAvailable">
-            <option value="yes">હા, ઇમરજન્સીમાં ઉપલબ્ધ છું</option>
-            <option value="no">હાલ ઉપલબ્ધ નથી</option>
-          </select>
-        </div>
-        <div class="modal-btns">
-          <button type="button" class="btn btn-cancel" onclick="closeModal()">રદ કરો</button>
-          <button type="submit" id="saveDonorBtn" class="btn btn-save">નોંધણી કરો</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <!-- Firebase Scripts (સાચો ક્રમ: app -> auth -> firestore -> config) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -582,7 +518,7 @@
       } catch (e) { console.warn(e); }
     }
 
-    function allDonorsList() { return (cloudLoaded ? cloudDonors : getWadbookDonors()).concat(donors); }
+    function allDonorsList() { return (cloudLoaded ? cloudDonors : getWadbookDonors()); }
 
     function buildCityOptions() {
       const cs = document.getElementById('cityFilter');
@@ -660,7 +596,7 @@
       statsEl.textContent = filtered.length > 0 ? `કુલ ${filtered.length} રક્તદાતા ઉપલબ્ધ` : '';
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="empty-msg">આ વિગત મુજબ કોઈ રક્તદાતા મળ્યા નથી.<br>નીચે <b>"+ રક્તદાતા બનો"</b> પર ક્લિક કરીને તમારું નામ ઉમેરો.</div>`;
+        listEl.innerHTML = `<div class="empty-msg">આ વિગત મુજબ કોઈ રક્તદાતા મળ્યા નથી.<br>તમારું નામ જોડવા Wadbook માં તમારી પ્રોફાઈલ ખોલી, બ્લડ ગ્રુપ પસંદ કરી "બ્લડ ડોનરમાં બતાવો = હા" કરો.</div>`;
         return;
       }
 
