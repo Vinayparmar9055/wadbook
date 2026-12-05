@@ -497,6 +497,13 @@ function openProfileForm(title, v, isRoot, cb){
     <label>અંગ્રેજી જન્મ તારીખ<input id="f_dob" type="date" value="${esc(v.dob||"")}" onchange="autoFillYr(this.value)"></label>
     <label>અથવા જન્મ વર્ષ<input id="f_yr" type="number" value="${esc(v.yr||"")}" placeholder="જન્મ વર્ષ લખો"></label>
   </div>
+  <div id="bwBox" ${v.s=="d"?"hidden":""} style="background:#fff7ed;border:1.5px solid #fdba74;border-radius:12px;padding:10px 12px;margin:6px 0 10px">
+    <div style="font-weight:800;font-size:14px;margin-bottom:4px">🎂 મારા જન્મદિવસની શુભેચ્છા માટે કોને બતાવવું?</div>
+    <div style="font-size:12px;color:#78716c;font-weight:700;margin-bottom:8px">એક કે વધુ પસંદ કરો. "કોઈ નહીં" પસંદ કરો તો કોઈને નહીં દેખાય.</div>
+    <div id="bwChips" style="display:flex;flex-wrap:wrap;gap:8px">
+      ${[["all","🌍 આખો સમાજ"],["wad","🌳 મારો વડ"],["sasri","🏠 સાસરીનો વડ"],["fam","👨‍👩‍👧‍👦 મારો પરિવાર"],["none","🚫 કોઈ નહીં"]].map(([k,t])=>{const cur=String(v.bw||"").split(",").filter(Boolean);const on=k=="none"?!cur.length:cur.includes(k);return `<button type="button" class="bwchip" data-k="${k}" data-on="${on?1:0}" style="padding:7px 12px;border-radius:20px;border:1.5px solid ${on?"#9a3412":"#d6c3a5"};background:${on?"#9a3412":"#fff"};color:${on?"#fff":"#44403c"};font-weight:800;font-size:13px">${t}</button>`}).join("")}
+    </div>
+  </div>
   <label>ગુજરાતી જન્મ તિથિ (મહિનો • સુદ/વદ • તિથિ)</label>
   <div class="g3">
     <select id="f_gm">${selOpts(GUJ_MONTHS,v.gm)}</select>
@@ -544,6 +551,25 @@ function openProfileForm(title, v, isRoot, cb){
 
  $("#sh").hidden=false;
  try{const tb=()=>{const bx=$("#bdBox");if(bx)bx.style.display=($("#f_bg").value&&$("#f_g").value!="F")?"block":"none";};$("#f_bg").addEventListener("change",tb);$("#f_g").addEventListener("change",tb);tb();}catch(e){}
+ try{
+  const chips=()=>Array.from(document.querySelectorAll(".bwchip"));
+  const paint=c=>{const on=c.dataset.on=="1";c.style.background=on?"#9a3412":"#fff";c.style.color=on?"#fff":"#44403c";c.style.borderColor=on?"#9a3412":"#d6c3a5";};
+  const sync=()=>{
+   const two=($("#f_g").value=="F"&&($("#f_s").value=="m"||$("#f_s").value=="d"));
+   const w=document.querySelector('.bwchip[data-k="wad"]'),sa=document.querySelector('.bwchip[data-k="sasri"]');
+   if(w)w.textContent=two?"🌳 પિયરનો વડ":"🌳 મારો વડ";
+   if(sa){sa.style.display=two?"":"none";if(!two){sa.dataset.on="0";paint(sa);}}
+   const bx=$("#bwBox");if(bx)bx.hidden=($("#f_s").value=="d");
+  };
+  chips().forEach(c=>{c.onclick=()=>{
+   if(c.dataset.k=="none"){chips().forEach(x=>{x.dataset.on=(x==c)?"1":"0";paint(x);});}
+   else{c.dataset.on=c.dataset.on=="1"?"0":"1";paint(c);
+    const nn=document.querySelector('.bwchip[data-k="none"]');
+    const any=chips().some(x=>x.dataset.k!="none"&&x.dataset.on=="1");
+    if(nn){nn.dataset.on=any?"0":"1";paint(nn);}}
+  };});
+  $("#f_g").addEventListener("change",sync);$("#f_s").addEventListener("change",sync);sync();
+ }catch(e){}
  try{$("#f_g").addEventListener("change",toggleVcRows);$("#f_s").addEventListener("change",toggleVcRows);toggleVcRows();}catch(e){}
  try{history.pushState({modal:1},"");}catch(e){}
  let busy=false;
@@ -564,6 +590,7 @@ function openProfileForm(title, v, isRoot, cb){
    g:$("#f_g").value,
    s:$("#f_s").value,
    bg:$("#f_bg").value,
+   bw:($("#f_s").value=="d")?"":Array.from(document.querySelectorAll(".bwchip")).filter(x=>x.dataset.k!="none"&&x.dataset.on=="1"&&x.style.display!="none").map(x=>x.dataset.k).join(","),
    bd:($("#f_bg").value&&$("#f_g").value!="F"&&$("#f_bd")&&$("#f_bd").value=="yes")?"yes":"",
    mob:$("#f_mob").value.trim(),
    edu:$("#f_edu").value.trim(),
