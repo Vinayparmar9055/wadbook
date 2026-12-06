@@ -321,6 +321,7 @@
   </div>
 
   <!-- Admin Approval Tabs -->
+  <div id="netStatus" style="margin:6px 12px 0;padding:6px 10px;border-radius:8px;font-size:0.78rem;font-weight:700;background:#f3e6d0;color:#6b2d1b">⏳ કનેક્શન તપાસાય છે...</div>
   <div id="adminTabs" class="admin-tabs">
     <button id="tabApproved" class="tab-btn active" onclick="switchTab('approved')">મંજૂર થયેલ (Live)</button>
     <button id="tabPending" class="tab-btn" onclick="switchTab('pending')">મંજૂરી બાકી (<span id="pendingCount">0</span>)</button>
@@ -457,16 +458,28 @@
 
     // કોણે ઉમેર્યું તે ઓળખ (Google login હોય તો uid, નહિ તો આ ફોનની યાદી)
     let currentUid = '';
+    let currentEmail = '';
+    let lastNetErr = '';
+    const ADMIN_UIDS = ['IAo4UdOqvwNdq4CrE8DklZldH5h1'];
+    const isAdminUid = () => !!currentUid && ADMIN_UIDS.includes(currentUid);
+    function setNetStatus() {
+      const el = document.getElementById('netStatus');
+      if (!el) return;
+      if (!db) { el.style.background = '#fde2e2'; el.textContent = '🔴 Firebase ચાલુ નથી (ફક્ત આ ફોનનો ડેટા)'; return; }
+      if (!currentUid) { el.style.background = '#fde2e2'; el.textContent = '🔴 લૉગિન નથી: Wadbook એપમાં Google લૉગિન કરી આ પેજ ફરી ખોલો' + (lastNetErr ? ' (' + lastNetErr + ')' : ''); return; }
+      if (lastNetErr) { el.style.background = '#fde2e2'; el.textContent = '🔴 ઓનલાઈન સમસ્યા: ' + lastNetErr; return; }
+      el.style.background = '#dcfce7'; el.textContent = '🟢 ઓનલાઈન' + (currentEmail ? ' (' + currentEmail + ')' : '') + (isAdminUid() ? ' • એડમિન' : '');
+    }
     function getMine() { try { return JSON.parse(localStorage.getItem('wadbook_siddhi_mine') || '[]'); } catch (_) { return []; } }
     function addMine(id) { const m = getMine(); if (!m.includes(String(id))) { m.push(String(id)); localStorage.setItem('wadbook_siddhi_mine', JSON.stringify(m)); } }
     function canEdit(item) {
-      if (isAdmin) return true;
+      if (isAdmin || isAdminUid()) return true;
       if (item.owner && currentUid && item.owner === currentUid) return true;
       return getMine().includes(String(item.id));
     }
     try {
       if (typeof firebase !== 'undefined' && firebase.auth && firebase.apps.length) {
-        firebase.auth().onAuthStateChanged(u => { currentUid = u ? u.uid : ''; try { renderCards(); } catch (_) {} });
+        firebase.auth().onAuthStateChanged(u => { currentUid = u ? u.uid : ''; currentEmail = u ? (u.email || '') : ''; setNetStatus(); try { renderCards(); } catch (_) {} try { migrateLocal(); } catch (_) {} });
       }
     } catch (_) {}
 
@@ -493,20 +506,54 @@
     let currentTab = 'approved';
 
     // Real-time online sync from Firebase Firestore
+    // ફક્ત આ ફોનમાં સેવ થયેલી એન્ટ્રી (ઓનલાઈન ગઈ નથી) ભૂંસાઈ ન જાય, અને લૉગિન થતાં જ ઓનલાઈન મોકલાય
+    var localOnly = [];
+    var migrating = {};
+    const isLocalId = id => /^\d{12,}$/.test(String(id));
+
+    async function migrateLocal() {
+      if (!db || !currentUid || !localOnly.length) return;
+      for (const e of localOnly.slice()) {
+        if (migrating[e.createdAt]) continue;
+        migrating[e.createdAt] = true;
+        const base = Object.assign({}, e); delete base.id;
+        base.owner = currentUid;
+        try {
+          try { await db.collection('wadbook_siddhi').add(base); }
+          catch (e1) { base.status = 'pending'; await db.collection('wadbook_siddhi').add(base); }
+          localOnly = localOnly.filter(x => x.createdAt !== e.createdAt);
+          const m = getMine().filter(x => x !== String(e.id));
+          localStorage.setItem('wadbook_siddhi_mine', JSON.stringify(m));
+        } catch (e2) {
+          console.warn('migrate failed', e2);
+          delete migrating[e.createdAt];
+        }
+      }
+    }
+
     if (db) {
       db.collection('wadbook_siddhi').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
         const list = [];
         snapshot.forEach(doc => {
           list.push({ id: doc.id, ...doc.data() });
         });
-        achievements = list;
+        // જૂની ફોન-માત્ર એન્ટ્રી શોધો
+        const prevLocal = (achievements || []).filter(a => isLocalId(a.id) && !list.some(l => l.createdAt === a.createdAt));
+        const known = new Set(localOnly.map(x => x.createdAt));
+        prevLocal.forEach(a => { if (!known.has(a.createdAt)) localOnly.push(a); });
+        localOnly = localOnly.filter(a => !list.some(l => l.createdAt === a.createdAt));
+        achievements = list.concat(localOnly);
         localStorage.setItem('wadbook_siddhi', JSON.stringify(achievements));
+        lastNetErr = ''; setNetStatus();
         renderCards();
+        migrateLocal();
       }, err => {
         console.warn('Firestore listen error:', err);
+        lastNetErr = (err && (err.code || err.message)) || 'error'; setNetStatus();
         renderCards();
       });
     } else {
+      setNetStatus();
       renderCards();
     }
 
@@ -515,6 +562,7 @@
     }
 
     function toggleAdminMode() {
+      if (!isAdmin && !isAdminUid()) { alert('ફક્ત એડમિન ખાતાથી લૉગિન કરેલા હોય તે જ એડમિન મોડ ચાલુ કરી શકે.'); return; }
       isAdmin = !isAdmin;
       const btn = document.getElementById('adminToggleBtn');
       const tabs = document.getElementById('adminTabs');
@@ -542,7 +590,8 @@
       document.getElementById('pendingCount').textContent = pendingCount;
 
       const filtered = achievements.filter(item => {
-        if (item.status !== currentTab) return false;
+        const ownPending = (currentTab === 'approved' && item.status === 'pending' && !isAdmin && canEdit(item));
+        if (item.status !== currentTab && !ownPending) return false;
         if (std && item.std !== std) return false;
         if (year && item.year !== year) return false;
         if (search && !String(item.name || '').toLowerCase().includes(search) && !String(item.village || '').toLowerCase().includes(search) && !String(item.school || '').toLowerCase().includes(search)) return false;
@@ -557,6 +606,7 @@
       container.innerHTML = filtered.map(item => `
         <div class="student-card">
           <span class="year-tag">${item.year}</span>
+          ${item.status === 'pending' ? '<div style="background:#fff3cd;color:#8a6d00;font-weight:800;font-size:0.8rem;padding:4px 10px;border-radius:8px;margin-bottom:6px">⏳ એડમિનની મંજૂરીની રાહ (ફક્ત તમને દેખાય છે)</div>' : ''}
           <div class="card-top">
             <img class="student-photo" src="${item.photo || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.name) + '&background=f3e6d0&color=6b2d1b'}" alt="Photo">
             <div class="student-info">
@@ -685,7 +735,7 @@
           const newEntry = Object.assign({}, fields, {
             photo: photoBase64,
             owner: currentUid || '',
-            status: isAdmin ? 'approved' : 'pending',
+            status: (isAdmin || isAdminUid()) ? 'approved' : 'pending',
             createdAt: Date.now()
           });
           let savedOnline = false, addErr = '';
