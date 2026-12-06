@@ -336,6 +336,24 @@
   <button class="fab-add" onclick="openModal()">+ સિદ્ધિ ઉમેરો</button>
 
   <!-- Add Achievement Modal -->
+  <div id="cardModal" class="modal-overlay">
+    <div class="modal-box" style="max-height:92vh;overflow-y:auto;padding:14px;">
+      <img id="cardImg" alt="અભિનંદન કાર્ડ" style="width:100%;border-radius:10px;border:1px solid #e6d3b0;background:#fdf8ef;min-height:120px">
+      <div style="display:flex;gap:8px;margin:12px 0 6px;flex-wrap:wrap">
+        <button id="likeBtn" onclick="toggleLike()" style="flex:1;min-width:90px;padding:10px;border-radius:10px;border:1.5px solid #e11d48;background:#fff;color:#e11d48;font-weight:800;font-size:0.95rem">🤍 લાઈક <span id="likeCount">0</span></button>
+        <button onclick="shareCard()" style="flex:1;min-width:90px;padding:10px;border-radius:10px;border:none;background:#16a34a;color:#fff;font-weight:800;font-size:0.95rem">📤 શેર</button>
+        <button onclick="saveCardImage()" style="flex:1;min-width:90px;padding:10px;border-radius:10px;border:none;background:#6b2d1b;color:#fff;font-weight:800;font-size:0.95rem">⬇️ ડાઉનલોડ</button>
+      </div>
+      <div style="font-weight:800;color:#6b2d1b;margin:10px 0 6px">💬 કોમેન્ટ (<span id="cmtCount">0</span>)</div>
+      <div id="cmtList" style="max-height:220px;overflow-y:auto;font-size:0.9rem"></div>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <input id="cmtInput" type="text" maxlength="300" placeholder="અભિનંદન લખો..." style="flex:1;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:0.95rem">
+        <button onclick="postComment()" style="padding:10px 14px;border:none;border-radius:10px;background:#6b2d1b;color:#fff;font-weight:800">મોકલો</button>
+      </div>
+      <button onclick="closeCard()" style="width:100%;margin-top:12px;padding:10px;border:none;border-radius:10px;background:#e5e5e5;font-weight:800">બંધ કરો</button>
+    </div>
+  </div>
+
   <div id="addModal" class="modal-overlay">
     <div class="modal-box">
       <h2 id="modalTitle">નવી શૈક્ષણિક સિદ્ધિ ઉમેરો</h2>
@@ -460,16 +478,19 @@
     let currentUid = '';
     let currentEmail = '';
     let lastNetErr = '';
-    const ADMIN_UIDS = ['IAo4UdOqvwNdq4CrE8DklZldH5h1'];
-    const ADMIN_EMAILS = ['vinayparmar412@gmail.com'];
-    const isAdminUid = () => !!currentUid && (ADMIN_UIDS.includes(currentUid) || ADMIN_EMAILS.includes(String(currentEmail || '').toLowerCase()));
+    const ADMIN_HASHES = ['4638ffa9cd77b5b6be664eaba875a3d012964f5903c77362aa8bf6dfaf9c9189'];
+    let adminFlag = false;
+    let currentName = '';
+    const isAdminUid = () => !!currentUid && adminFlag;
     function setNetStatus() {
       const el = document.getElementById('netStatus');
       if (!el) return;
+      el.style.display = '';
       if (!db) { el.style.background = '#fde2e2'; el.textContent = '🔴 Firebase ચાલુ નથી (ફક્ત આ ફોનનો ડેટા)'; return; }
       if (!currentUid) { el.style.background = '#fde2e2'; el.textContent = '🔴 લૉગિન નથી: Wadbook એપમાં Google લૉગિન કરી આ પેજ ફરી ખોલો' + (lastNetErr ? ' (' + lastNetErr + ')' : ''); return; }
-      if (lastNetErr) { el.style.background = '#fde2e2'; el.textContent = '🔴 ઓનલાઈન સમસ્યા: ' + lastNetErr; return; }
-      el.style.background = '#dcfce7'; el.textContent = '🟢 ઓનલાઈન' + (currentEmail ? ' (' + currentEmail + ')' : '') + (isAdminUid() ? ' • એડમિન' : '');
+      if (lastNetErr) { el.style.display = ''; el.style.background = '#fde2e2'; el.textContent = '🔴 ઓનલાઈન સમસ્યા: ' + lastNetErr; return; }
+      if (!isAdminUid()) { el.style.display = 'none'; return; }
+      el.style.display = ''; el.style.background = '#dcfce7'; el.textContent = '🟢 એડમિન ખાતું ચાલુ';
     }
     function getMine() { try { return JSON.parse(localStorage.getItem('wadbook_siddhi_mine') || '[]'); } catch (_) { return []; } }
     function addMine(id) { const m = getMine(); if (!m.includes(String(id))) { m.push(String(id)); localStorage.setItem('wadbook_siddhi_mine', JSON.stringify(m)); } }
@@ -480,7 +501,19 @@
     }
     try {
       if (typeof firebase !== 'undefined' && firebase.auth && firebase.apps.length) {
-        firebase.auth().onAuthStateChanged(u => { currentUid = u ? u.uid : ''; currentEmail = u ? (u.email || '') : ''; setNetStatus(); try { renderCards(); } catch (_) {} try { migrateLocal(); } catch (_) {} });
+        firebase.auth().onAuthStateChanged(async u => {
+          currentUid = u ? u.uid : ''; currentEmail = u ? (u.email || '') : ''; currentName = u ? (u.displayName || '') : '';
+          adminFlag = false;
+          try {
+            if (u && u.email && window.crypto && crypto.subtle) {
+              const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.email.trim().toLowerCase()));
+              const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+              adminFlag = ADMIN_HASHES.includes(hex);
+            }
+          } catch (_) {}
+          currentEmail = '';
+          setNetStatus(); try { renderCards(); } catch (_) {} try { migrateLocal(); } catch (_) {}
+        });
       }
     } catch (_) {}
 
@@ -604,6 +637,7 @@
         return;
       }
 
+      setTimeout(tryOpenHashCard, 0);
       container.innerHTML = filtered.map(item => `
         <div class="student-card">
           <span class="year-tag">${item.year}</span>
@@ -623,7 +657,7 @@
           ${item.note ? `<div style="margin:6px 0 0;font-size:0.85rem;color:#6e5c52;font-style:italic">“${esc(item.note)}”</div>` : ''}
           <div class="card-actions">
             ${item.status === 'approved' ? `
-              <button class="btn btn-card" onclick="downloadAbhinandanCard('${item.id}')">🎉 અભિનંદન કાર્ડ</button>
+              <button class="btn btn-card" onclick="openCard('${item.id}')">🎉 અભિનંદન કાર્ડ</button>
             ` : ''}
             ${canEdit(item) ? `<button class="btn btn-card" style="background:#1565c0;flex:0.6;" onclick="editEntry('${item.id}')">✏️ સુધારો</button>` : ''}
             ${isAdmin && item.status === 'pending' ? `
@@ -803,11 +837,140 @@
       if (err) alert('⚠️ ઓનલાઈન કાઢી શકાયું નથી, ફક્ત આ ફોનમાંથી કાઢ્યું (કારણ: ' + err + ')\nFirebase rules સુધારવા પડશે.');
     }
 
-    // Generate & Download Abhinandan Card Image
+    // ---------- અભિનંદન કાર્ડ જોવું / લાઈક / કોમેન્ટ / શેર ----------
+    let openCardId = null, cardCanvasRef = null, likeUnsub = null, cmtUnsub = null, liked = false;
+
+    function myDisplayName() {
+      try {
+        const vm = localStorage.getItem('wadbook-vad-mode');
+        let D = null;
+        if (vm) { const vd = JSON.parse(localStorage.getItem('wadbook-vad-data') || 'null'); if (vd && vd.ps && vd.me != null) D = vd; }
+        if (!D) D = JSON.parse(localStorage.getItem('wadbook-v1') || 'null');
+        if (D && D.ps && D.me != null) {
+          const me = D.ps.find(x => x && x.id == D.me);
+          if (me && me.n) return me.n + (D.ja ? ' ' + D.ja : '');
+        }
+      } catch (_) {}
+      return (currentName || '').split(' ')[0] || 'સભ્ય';
+    }
+
+    function openCard(id) {
+      const item = achievements.find(a => String(a.id) === String(id));
+      if (!item) return;
+      openCardId = String(id);
+      document.getElementById('cardImg').removeAttribute('src');
+      document.getElementById('cardModal').classList.add('open');
+      renderCardCanvas(item, canvas => {
+        cardCanvasRef = canvas;
+        document.getElementById('cardImg').src = canvas.toDataURL('image/png');
+      });
+      listenCardSocial();
+    }
+
+    function closeCard() {
+      document.getElementById('cardModal').classList.remove('open');
+      if (likeUnsub) { likeUnsub(); likeUnsub = null; }
+      if (cmtUnsub) { cmtUnsub(); cmtUnsub = null; }
+      openCardId = null;
+      if (location.hash.startsWith('#card-')) history.replaceState(null, '', location.pathname + location.search);
+    }
+
+    function listenCardSocial() {
+      const lc = document.getElementById('likeCount'), cc = document.getElementById('cmtCount'), list = document.getElementById('cmtList'), lb = document.getElementById('likeBtn');
+      lc.textContent = '0'; cc.textContent = '0'; liked = false; lb.textContent = '🤍 લાઈક 0';
+      list.innerHTML = '';
+      if (!db || isLocalId(openCardId)) { list.innerHTML = '<div style="color:#8a7a70">લાઈક અને કોમેન્ટ ઓનલાઈન થયા પછી ચાલશે.</div>'; return; }
+      const base = db.collection('wadbook_siddhi').doc(openCardId);
+      likeUnsub = base.collection('likes').onSnapshot(s => {
+        liked = s.docs.some(d => d.id === currentUid);
+        lb.innerHTML = (liked ? '❤️ લાઈક ' : '🤍 લાઈક ') + '<span id="likeCount">' + s.size + '</span>';
+      }, e => console.warn('likes', e));
+      cmtUnsub = base.collection('comments').orderBy('at', 'asc').onSnapshot(s => {
+        cc.textContent = s.size;
+        list.innerHTML = s.docs.map(d => {
+          const c = d.data();
+          const dt = new Date(c.at || Date.now());
+          const when = dt.getDate() + '/' + (dt.getMonth() + 1);
+          const canDel = isAdminUid() || (currentUid && c.uid === currentUid);
+          return `<div style="padding:6px 8px;margin-bottom:6px;background:#faf3e6;border-radius:8px"><b style="color:#6b2d1b">${esc(c.name || 'સભ્ય')}</b> <span style="color:#a39488;font-size:0.75rem">${when}</span>${canDel ? ` <button onclick="deleteComment('${d.id}')" style="float:right;border:none;background:none;color:#c0392b;font-size:0.85rem">🗑️</button>` : ''}<div>${esc(c.text)}</div></div>`;
+        }).join('') || '<div style="color:#8a7a70">હજી કોઈ કોમેન્ટ નથી. પહેલા અભિનંદન આપો!</div>';
+        list.scrollTop = list.scrollHeight;
+      }, e => { console.warn('comments', e); list.innerHTML = '<div style="color:#c0392b">કોમેન્ટ લોડ થઈ નથી: ' + ((e && e.code) || '') + '</div>'; });
+    }
+
+    async function toggleLike() {
+      if (!db || isLocalId(openCardId)) { alert('લાઈક ઓનલાઈન થયા પછી ચાલશે.'); return; }
+      if (!currentUid) { alert('લાઈક કરવા Wadbook માં Google લૉગિન કરો.'); return; }
+      const ref = db.collection('wadbook_siddhi').doc(openCardId).collection('likes').doc(currentUid);
+      try { if (liked) await ref.delete(); else await ref.set({ uid: currentUid, at: Date.now() }); }
+      catch (e) { alert('લાઈક થઈ નથી (કારણ: ' + ((e && e.code) || e) + ')'); }
+    }
+
+    async function postComment() {
+      const inp = document.getElementById('cmtInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      if (!db || isLocalId(openCardId)) { alert('કોમેન્ટ ઓનલાઈન થયા પછી ચાલશે.'); return; }
+      if (!currentUid) { alert('કોમેન્ટ કરવા Wadbook માં Google લૉગિન કરો.'); return; }
+      try {
+        await db.collection('wadbook_siddhi').doc(openCardId).collection('comments').add({ uid: currentUid, name: myDisplayName(), text: text.slice(0, 300), at: Date.now() });
+        inp.value = '';
+      } catch (e) { alert('કોમેન્ટ થઈ નથી (કારણ: ' + ((e && e.code) || e) + ')'); }
+    }
+
+    async function deleteComment(cid) {
+      if (!confirm('આ કોમેન્ટ કાઢી નાખવી છે?')) return;
+      try { await db.collection('wadbook_siddhi').doc(openCardId).collection('comments').doc(cid).delete(); }
+      catch (e) { alert('કાઢી શકાઈ નથી (કારણ: ' + ((e && e.code) || e) + ')'); }
+    }
+
+    function saveCardImage() {
+      if (!cardCanvasRef) return;
+      const item = achievements.find(a => String(a.id) === String(openCardId));
+      const link = document.createElement('a');
+      link.download = 'Abhinandan_' + (item ? item.name : 'card') + '.png';
+      link.href = cardCanvasRef.toDataURL('image/png');
+      link.click();
+    }
+
+    function shareCard() {
+      const item = achievements.find(a => String(a.id) === String(openCardId));
+      if (!item || !cardCanvasRef) return;
+      const url = location.origin + location.pathname + '#card-' + item.id;
+      const text = '🎉 ' + item.name + ' ને ' + item.std + ' માં ' + item.result + ' બદલ ખૂબ ખૂબ અભિનંદન!\n' + url;
+      cardCanvasRef.toBlob(async blob => {
+        try {
+          const file = new File([blob], 'Abhinandan.png', { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], text: text });
+            return;
+          }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+        window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+      }, 'image/png');
+    }
+
+    // શેર કરેલી લિંક (#card-ID) ખોલતા સીધું કાર્ડ ખુલે
+    function tryOpenHashCard() {
+      if (!location.hash.startsWith('#card-') || openCardId) return;
+      const id = location.hash.slice(6);
+      const item = achievements.find(a => String(a.id) === id);
+      if (item && (item.status === 'approved' || canEdit(item))) openCard(id);
+    }
+
     function downloadAbhinandanCard(id) {
       const item = achievements.find(a => String(a.id) === String(id));
       if (!item) return;
+      renderCardCanvas(item, canvas => {
+        const link = document.createElement('a');
+        link.download = `Abhinandan_${item.name}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+    }
 
+    // Generate & Download Abhinandan Card Image
+    function renderCardCanvas(item, done) {
       const canvas = document.getElementById('cardCanvas');
       const ctx = canvas.getContext('2d');
 
@@ -865,10 +1028,7 @@
         ctx.font = 'bold 24px sans-serif';
         ctx.fillText('— Wadbook પરિવાર —', 400, 940);
 
-        const link = document.createElement('a');
-        link.download = `Abhinandan_${item.name}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
+        done(canvas);
       };
 
       if (item.photo) {
