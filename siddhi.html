@@ -461,7 +461,8 @@
     let currentEmail = '';
     let lastNetErr = '';
     const ADMIN_UIDS = ['IAo4UdOqvwNdq4CrE8DklZldH5h1'];
-    const isAdminUid = () => !!currentUid && ADMIN_UIDS.includes(currentUid);
+    const ADMIN_EMAILS = ['vinayparmar412@gmail.com'];
+    const isAdminUid = () => !!currentUid && (ADMIN_UIDS.includes(currentUid) || ADMIN_EMAILS.includes(String(currentEmail || '').toLowerCase()));
     function setNetStatus() {
       const el = document.getElementById('netStatus');
       if (!el) return;
