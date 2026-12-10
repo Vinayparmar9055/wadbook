@@ -354,6 +354,37 @@
         </div>`;
     }
 
+    function escH(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+    // શોધેલું નામ યાદીમાં ન હોય તો "ઉમેરો" કાર્ડ; મળતું નામ હોય તો "શું આ જ છે?"
+    function addPlaceHtml(rawQuery) {
+      const q = String(rawQuery || "").trim();
+      if (q.length < 2) return "";
+      const type = currentTab === "shakh" ? "shakh" : "village";
+      const word = type === "shakh" ? "શાખ" : "ગામ / શહેર";
+      const exact = placeExists(type, q);
+      if (exact) return "";
+      const enc = encodeURIComponent(fixSamajName(q));
+      let h = `<div style="background:#fff8eb;border:1.5px dashed #d4a347;border-radius:14px;padding:14px;margin:12px 0;">`;
+      const sim = findSimilarPlaces(type, q).slice(0, 3);
+      if (sim.length) {
+        h += `<div style="font-weight:800;color:#5c190d;margin-bottom:8px;">શું આ જ ${word} છે?</div>`;
+        sim.forEach(n => {
+          h += `<button onclick="openItem('${type}', decodeURIComponent('${encodeURIComponent(n)}'))" style="margin:0 6px 8px 0;padding:8px 14px;border-radius:10px;border:1.5px solid #b45309;background:#fff;color:#b45309;font-weight:800;font-size:14px;">${escH(n)}</button>`;
+        });
+        h += `<div style="font-size:12px;color:#78716c;font-weight:700;margin-bottom:8px;">ઉપરમાંથી ન હોય તો નવું ઉમેરો:</div>`;
+      }
+      h += `<button onclick="addPlace('${type}', decodeURIComponent('${enc}'))" style="padding:10px 16px;border-radius:10px;border:0;background:#15803d;color:#fff;font-weight:800;font-size:14.5px;">➕ "${escH(fixSamajName(q))}" ${word} તરીકે ઉમેરો</button></div>`;
+      return h;
+    }
+
+    function addPlace(type, name) {
+      const r = addExtraPlace(type, name);
+      if (!r.name) return;
+      clearSearch();
+      openItem(type, r.name);
+    }
+
     function render() {
       const { shakh, villages, members } = getDynamicSamajLists();
       document.getElementById("cnt-village").textContent = villages.length;
@@ -408,7 +439,7 @@
       const people = query ? searchMembersByName(query) : [];
 
       if (filtered.length === 0 && people.length === 0) {
-        container.innerHTML = `<div class="empty-box">કોઈ ગામ, શાખ કે સભ્ય મળ્યા નથી.</div>`;
+        container.innerHTML = `<div class="empty-box">કોઈ ગામ, શાખ કે સભ્ય મળ્યા નથી.</div>` + addPlaceHtml(document.getElementById("dirSearch").value);
         return;
       }
 
@@ -418,7 +449,7 @@
         people.slice(0, 50).forEach(m => { peopleHtml += memberCardHtml(m, null); });
       }
 
-      let gridHtml = peopleHtml;
+      let gridHtml = peopleHtml + (query ? addPlaceHtml(document.getElementById("dirSearch").value) : "");
       if (filtered.length) gridHtml += `<div class="sec-title" style="font-weight:800;color:var(--primary-dark);margin:10px 2px 8px;">${currentTab === "village" ? "📍 ગામ / શહેર" : "🏷️ શાખ"}</div>`;
       gridHtml += `<div class="grid">`;
       const rows = sortRows(filtered.map(name => ({

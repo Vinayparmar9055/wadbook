@@ -17,7 +17,7 @@ const BASE_SHAKH_LIST = [
 ];
 
 const BASE_VILLAGE_LIST = [
-  "પાલડી", "હરસડ", "ઉચપા", "જમપુર", "પળાદર",
+  "ટડાવ", "પાલડી", "હરસડ", "ઉચપા", "જામપુર", "પળાદર",
   "ભાટવર", "ખોયડા - ખોરડા", "જમડા", "નેહડા - નેહડી", "કોડ",
   "વડમ", "વાણાસણ", "ગોળીયું - ગોળીયા", "દાંતીયાનીઢાણી - દાંટિયાઢાણી", "સોતાના - સોતાણા",
   "પાલડી મીઠી", "વાઘાસણ", "વાવ", "ખીમાણાવાસ", "મારવાડ",
@@ -61,7 +61,8 @@ const SEARCH_ALIASES = {
   "પાલડી": "paldi paladi",
   "હરસડ": "harsad",
   "ઉચપા": "uchpa uchapa",
-  "જમપુર": "jampur",
+  "જામપુર": "jampur jamapur જમપુર",
+  "ટડાવ": "tadav tadaw tadai ટડાય",
   "પળાદર": "paladar pladar",
   "ભાટવર": "bhatvar bhatwar",
   "ખોયડા - ખોરડા": "khoyda khorda ખોયડા ખોરડા",
@@ -111,12 +112,27 @@ const SEARCH_ALIASES = {
 /**
  * નામ સાફ કરે: "ટડાય ( બનાસકાંઠા )" -> "ટડાય", વધારાની જગ્યા કાઢે, નાના અક્ષર
  */
+// જૂની / ખોટી જોડણી -> સાચું નામ (જૂની પ્રોફાઇલ સુધારવાની જરૂર નથી, ગણતરી આપમેળે સાચી થાય)
+const SAMAJ_NAME_FIXES = {
+  "ટડાય": "ટડાવ",
+  "જમપુર": "જામપુર"
+};
+
 function cleanSamajName(s) {
-  return String(s || "")
+  const c = String(s || "")
     .replace(/[\(\[（][^\)\]）]*[\)\]）]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+  return SAMAJ_NAME_FIXES[c] || c;
+}
+
+/**
+ * દેખાવ માટે નામ: જૂની જોડણી હોય તો સાચી જોડણી આપે
+ */
+function fixSamajName(raw) {
+  const v = String(raw || "").replace(/[\(\[（][^\)\]）]*[\)\]）]/g, " ").replace(/\s+/g, " ").trim();
+  return SAMAJ_NAME_FIXES[v.toLowerCase()] || v;
 }
 
 /**
@@ -203,6 +219,59 @@ function getWadbookRecords() {
 }
 
 /**
+ * હાથે ઉમેરેલા ગામ / શાખ (આ ફોનમાં સેવ થાય છે)
+ */
+const EXTRA_PLACES_KEY = "wadbook-extra-places";
+function getExtraPlaces() {
+  try {
+    const o = JSON.parse(localStorage.getItem(EXTRA_PLACES_KEY) || "{}");
+    return { village: Array.isArray(o.village) ? o.village : [], shakh: Array.isArray(o.shakh) ? o.shakh : [] };
+  } catch (e) { return { village: [], shakh: [] }; }
+}
+
+/**
+ * મળતા આવતા નામ (એક અક્ષરનો ફરક) શોધે: "ટડાય" ~ "ટડાવ"
+ */
+function samajEditDistanceLE1(a, b) {
+  if (a === b) return true;
+  const la = a.length, lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  let i = 0, j = 0, diff = 0;
+  while (i < la && j < lb) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++diff > 1) return false;
+    if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
+  }
+  return diff + (la - i) + (lb - j) <= 1;
+}
+function findSimilarPlaces(type, raw) {
+  const key = cleanSamajName(raw);
+  if (key.length < 3) return [];
+  const { shakh, villages } = getDynamicSamajLists();
+  const list = type === "shakh" ? shakh : villages;
+  return list.filter(n => samajNameVariants(n).some(v => v !== key && samajEditDistanceLE1(v, key)));
+}
+function placeExists(type, raw) {
+  const key = cleanSamajName(raw);
+  const { shakh, villages } = getDynamicSamajLists();
+  return (type === "shakh" ? shakh : villages).some(n => samajNameVariants(n).includes(key));
+}
+/**
+ * નવું ગામ / શાખ ઉમેરે. પહેલેથી હોય તો ઉમેરતું નથી (નામ પાછું આપે છે).
+ * return { added: true/false, name }
+ */
+function addExtraPlace(type, raw) {
+  const name = fixSamajName(raw);
+  if (!name || name.length < 2) return { added: false, name: "" };
+  if (placeExists(type, name)) return { added: false, name };
+  const extra = getExtraPlaces();
+  const k = type === "shakh" ? "shakh" : "village";
+  extra[k].push(name);
+  try { localStorage.setItem(EXTRA_PLACES_KEY, JSON.stringify(extra)); } catch (e) {}
+  return { added: true, name };
+}
+
+/**
  * બેઝ લિસ્ટ + યુઝરે નવા ઉમેરેલા ગામ/શાખ બંનેને ભેગા કરીને સંપૂર્ણ ડાયનેમિક યાદી આપે છે
  */
 function getDynamicSamajLists() {
@@ -211,12 +280,17 @@ function getDynamicSamajLists() {
   const villages = BASE_VILLAGE_LIST.slice();
 
   const addIfNew = (list, type, rawVal) => {
-    const val = String(rawVal || "").replace(/[\(\[（][^\)\]）]*[\)\]）]/g, " ").replace(/\s+/g, " ").trim();
+    const val = fixSamajName(rawVal);
     if (!val) return;
     const key = val.toLowerCase();
     const exists = list.some(n => samajNameVariants(n).includes(key));
     if (!exists) list.push(val);
   };
+
+  // આ ફોનમાં હાથે ઉમેરેલા ગામ / શાખ
+  const extra = getExtraPlaces();
+  (extra.village || []).forEach(v => addIfNew(villages, "village", v));
+  (extra.shakh || []).forEach(v => addIfNew(shakh, "shakh", v));
 
   members.forEach(m => {
     addIfNew(shakh, "shakh", m.shakh);
