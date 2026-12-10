@@ -293,10 +293,55 @@
     vadLoaded = true;
     var cd = myVad ? myVad.code : ((myReq && myReq.status === "approved") ? myReq.code : "");
     lset("wadbook-vad-code", cd);
-    if (myVad) publishVad();
+    if (myVad) { try { await applyAdminActions(); } catch (e) {} publishVad(); }
     if (pendingCount > 0) toast("🔔 " + pendingCount + " નવી વિનંતી છે. મેનૂ માં એડમિન પેનલ જુઓ");
     refreshSettings();
   }
+  // ---- mukhya admin ni vinanti (edit / delete) lagu karvi ----
+  // vads/{code}/adminActions ma pending vinanti hoy to vad admin ni app khule tyare lagu thay.
+  var AA_KEYS = ["n", "sur", "ja", "gam", "rah", "mob", "edu", "job", "dob", "mos", "poh", "sas"];
+  async function applyAdminActions() {
+    if (!user || !myVad || window.wbMemberMode) return;
+    if (!D || !D.ps || !D.ps.length) return; // aa phone ma tree nathi, pending ja rakho
+    var col = db.collection("vads").doc(myVad.code).collection("adminActions");
+    var snap = await col.where("status", "==", "pending").get();
+    if (snap.empty) return;
+    var acts = [];
+    snap.forEach(function (d) { var o = d.data(); o._ref = d.ref; acts.push(o); });
+    acts.sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
+    var changed = false, nApplied = 0;
+    for (var i = 0; i < acts.length; i++) {
+      var a = acts[i], status = "applied", result = "";
+      var p = D.ps.filter(function (x) { return String(x.id) === String(a.personId); })[0];
+      if (!p) { status = "failed"; result = "પ્રોફાઇલ મળી નહીં"; }
+      else if (a.type === "delete") {
+        if (String(p.id) === String(D.me)) { status = "failed"; result = "એડમિનની મુખ્ય પ્રોફાઇલ ડિલીટ ન થાય"; }
+        else {
+          var id = p.id;
+          D.ps = D.ps.filter(function (x) { return String(x.id) !== String(id); });
+          D.ps.forEach(function (x) { if (x.f == id) x.f = null; if (x.m == id) x.m = null; if (x.sp == id) x.sp = null; });
+          changed = true;
+        }
+      } else if (a.type === "edit" && a.changes && typeof a.changes === "object") {
+        Object.keys(a.changes).forEach(function (k) {
+          if (AA_KEYS.indexOf(k) < 0) return;
+          var v = a.changes[k];
+          if (typeof v !== "string") return;
+          p[k] = v.trim();
+          if (k === "dob" && /^\d{4}/.test(p.dob)) p.yr = +p.dob.slice(0, 4);
+        });
+        changed = true;
+      } else { status = "failed"; result = "અજાણી વિનંતી"; }
+      try { await a._ref.update({ status: status, appliedAt: new Date().toISOString(), result: result }); } catch (e) {}
+      if (status === "applied") nApplied++;
+    }
+    if (changed) {
+      save();
+      try { tab("tv", true); } catch (e) {}
+    }
+    if (nApplied) toast("👑 મુખ્ય એડમિનના " + nApplied + " ફેરફાર લાગુ થયા");
+  }
+
   window.wbMyVadCode = function () {
     if (myVad) return myVad.code;
     if (myReq && myReq.status === "approved") return myReq.code;

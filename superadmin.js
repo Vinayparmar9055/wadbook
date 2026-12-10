@@ -1,4 +1,4 @@
-// Wadbook - Mukhya Admin panel (v1: jovu j, kai badalatu nathi)
+// Wadbook - Mukhya Admin panel (v2: jovu + edit/delete ni vinanti, karan sathe, log sathe)
 // Fakt SUPER ma lakhela Gmail ne j menu ma button dekhashe.
 // Asli suraksha Firebase Rules ma che; aa fakt button chhupavva mate che.
 (function () {
@@ -114,14 +114,16 @@
     // ----- one vad -----
     async function showVad(code) {
       loading();
-      var vad, members = [], people = [], tree = {};
+      var vad, members = [], people = [], tree = {}, actions = [];
       try {
         var base = db.collection("vads").doc(code);
-        var r = await Promise.all([base.get(), base.collection("members").get(), base.collection("people").get(), base.collection("meta").doc("tree").get()]);
+        var r = await Promise.all([base.get(), base.collection("members").get(), base.collection("people").get(), base.collection("meta").doc("tree").get(),
+          base.collection("adminActions").get().catch(function () { return null; })]);
         vad = r[0].exists ? r[0].data() : {};
         r[1].forEach(function (d) { var o = d.data(); o._uid = d.id; members.push(o); });
         r[2].forEach(function (d) { people.push(d.data()); });
         tree = r[3].exists ? r[3].data() : {};
+        if (r[4]) r[4].forEach(function (d) { var o = d.data(); o._id = d.id; actions.push(o); });
       } catch (e) { fail(e, showVads); return; }
 
       var byId = {};
@@ -148,10 +150,19 @@
           '<div style="font-size:12.5px;color:#78716c;font-weight:700;margin-top:3px">' +
           (pp ? "✓ જોડાયેલ: " + esc(nm(pp)) : "⏳ પ્રોફાઇલ જોડાઈ નથી") + '</div></div>';
       });
+      actions.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+      h += '<div style="font-weight:800;margin-top:14px">📋 કાર્યવાહી લોગ (' + actions.length + ')</div>';
+      if (!actions.length) h += '<div style="color:#78716c;font-weight:700;padding:6px 0">હજુ કોઈ કાર્યવાહી નથી.</div>';
+      actions.slice(0, 15).forEach(function (a) {
+        var st = a.status === "applied" ? "✓ લાગુ થયું" : (a.status === "failed" ? "✕ ન થયું: " + esc(a.result || "") : "⏳ બાકી (વડ એડમિનની app ખુલે ત્યારે લાગુ થશે)");
+        h += '<div style="' + CARD + '"><b>' + (a.type === "delete" ? "🗑️ ડિલીટ" : "✏️ સુધારો") + ': ' + esc(a.personName || "") + '</b>' +
+          '<div style="font-size:12.5px;color:#57534e;font-weight:700;margin-top:3px">કારણ: ' + esc(a.reason || "") + '</div>' +
+          '<div style="font-size:12px;color:#78716c;font-weight:700;margin-top:3px">' + st + ' • ' + esc(String(a.createdAt || "").slice(0, 10)) + '</div></div>';
+      });
       h += '<div style="font-weight:800;margin-top:14px">બધી પ્રોફાઇલ (' + people.length + ')</div>' +
         '<input id="saQ" placeholder="નામ શોધો..." style="width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border:1.5px solid #e7d8be;border-radius:10px;font:inherit;font-size:14px">' +
         '<div id="saList"></div>' +
-        '<div style="font-size:12px;color:#a16207;font-weight:700;margin-top:12px">ℹ️ આ વર્ઝનમાં ફક્ત જોઈ શકાય છે. Edit / Delete આગળના સ્ટેપમાં ઉમેરીશું.</div>';
+        '<div style="font-size:12px;color:#a16207;font-weight:700;margin-top:12px">ℹ️ સુધારો / ડિલીટ સીધું થતું નથી. કારણ સાથે વિનંતી બને છે અને વડ એડમિનની app ખુલે ત્યારે લાગુ થાય છે.</div>';
       box.innerHTML = h;
       wire(showVads);
 
@@ -179,13 +190,85 @@
               if (typeof v === "string" && v.length > 80) return; // photo vagere
               rows += '<div style="padding:2px 0"><span style="color:#78716c">' + esc(k) + ':</span> ' + esc(v) + '</div>';
             });
-            d.innerHTML = rows || "વિગત નથી";
+            d.innerHTML = (rows || "વિગત નથી") +
+              '<div style="display:flex;gap:8px;margin-top:8px"><button data-e="' + esc(id) + '" style="' + BTN + '">✏️ સુધારો</button>' +
+              '<button data-x="' + esc(id) + '" style="' + BTNR + '">🗑️ ડિલીટ</button></div>';
             d.hidden = false;
+            d.querySelector("button[data-e]").onclick = function () { editForm(code, p, nm(p), showVad); };
+            d.querySelector("button[data-x]").onclick = function () { deleteForm(code, p, nm(p), showVad); };
           };
         });
       }
       drawList("");
       box.querySelector("#saQ").oninput = function () { drawList(this.value); };
+    }
+
+
+    // ----- vinanti banavvi (edit / delete) -----
+    var INP = "width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px;border:1.5px solid #e7d8be;border-radius:10px;font:inherit;font-size:14px";
+    var FIELDS = [["n", "નામ"], ["sur", "અટક"], ["ja", "જાતિ / શાખ"], ["gam", "ગામ (વતન)"], ["rah", "રહેઠાણ"], ["mob", "મોબાઇલ"],
+      ["edu", "ભણતર"], ["job", "વ્યવસાય"], ["dob", "જન્મ તારીખ (YYYY-MM-DD)"], ["mos", "મોસાળ"], ["poh", "પોહાળ"], ["sas", "સાસરી"]];
+
+    async function sendAction(code, act) {
+      act.byUid = user.uid;
+      act.byEmail = user.email || "";
+      act.createdAt = new Date().toISOString();
+      act.status = "pending";
+      await db.collection("vads").doc(code).collection("adminActions").add(act);
+    }
+
+    function editForm(code, p, name, back) {
+      var h = head("✏️ સુધારો", function () { back(code); }) +
+        '<div style="font-weight:800;margin:8px 0">' + esc(name) + '</div>';
+      FIELDS.forEach(function (f) {
+        h += '<label style="font-size:12.5px;font-weight:800;color:#57534e">' + f[1] + '</label>' +
+          '<input data-k="' + f[0] + '" value="' + esc(p[f[0]] == null ? "" : p[f[0]]) + '" style="' + INP + '">';
+      });
+      h += '<label style="font-size:12.5px;font-weight:800;color:#b91c1c">કારણ (જરૂરી) *</label>' +
+        '<input id="saWhy" placeholder="દા.ત. સ્પેલિંગ સુધારો" style="' + INP + '">' +
+        '<button id="saSend" style="padding:11px 18px;border-radius:10px;border:0;font-weight:800;font-size:15px;color:#fff;background:#15803d;width:100%">વિનંતી મોકલો</button>';
+      box.innerHTML = h;
+      wire(function () { back(code); });
+      box.querySelector("#saSend").onclick = async function () {
+        var why = box.querySelector("#saWhy").value.trim();
+        if (why.length < 3) { alert("કારણ લખવું જરૂરી છે."); return; }
+        var changes = {}, before = {}, n = 0;
+        box.querySelectorAll("input[data-k]").forEach(function (i) {
+          var k = i.getAttribute("data-k"), v = i.value.trim(), o = String(p[k] == null ? "" : p[k]);
+          if (v !== o) { changes[k] = v; before[k] = o; n++; }
+        });
+        if (!n) { alert("કોઈ ફેરફાર કર્યો નથી."); return; }
+        if (changes.n === "") { alert("નામ ખાલી ન રખાય."); return; }
+        this.disabled = true;
+        try {
+          await sendAction(code, { type: "edit", personId: p.id, personName: name, changes: changes, before: before, reason: why });
+          alert("✓ વિનંતી મોકલાઈ.\n\nવડ એડમિનની app ખુલશે ત્યારે લાગુ થશે.\n(તમારો જ વડ હોય તો app refresh કરો.)");
+          back(code);
+        } catch (e) { alert("મોકલાયું નહીં: " + ((e && e.code) || e)); this.disabled = false; }
+      };
+    }
+
+    function deleteForm(code, p, name, back) {
+      var h = head("🗑️ ડિલીટ", function () { back(code); }) +
+        '<div style="font-weight:800;margin:10px 0">' + esc(name) + '</div>' +
+        '<div style="background:#fef2f2;border:1.5px solid #fecaca;border-radius:12px;padding:10px;font-size:13px;font-weight:700;color:#991b1b;margin-bottom:10px">' +
+        'આ પ્રોફાઇલ વડમાંથી કાઢી નખાશે (કુટુંબ જોડાણ પણ હટશે). કારણ લખવું જરૂરી છે અને તે લોગમાં રહેશે. વડ એડમિનની મુખ્ય પ્રોફાઇલ ડિલીટ નહીં થાય.</div>' +
+        '<label style="font-size:12.5px;font-weight:800;color:#b91c1c">કારણ (જરૂરી) *</label>' +
+        '<input id="saWhy" placeholder="દા.ત. ડુપ્લીકેટ પ્રોફાઇલ" style="' + INP + '">' +
+        '<button id="saSend" style="padding:11px 18px;border-radius:10px;border:0;font-weight:800;font-size:15px;color:#fff;background:#dc2626;width:100%">ડિલીટ વિનંતી મોકલો</button>';
+      box.innerHTML = h;
+      wire(function () { back(code); });
+      box.querySelector("#saSend").onclick = async function () {
+        var why = box.querySelector("#saWhy").value.trim();
+        if (why.length < 3) { alert("કારણ લખવું જરૂરી છે."); return; }
+        if (!confirm("ખરેખર '" + name + "' ડિલીટ કરવા વિનંતી મોકલવી છે?")) return;
+        this.disabled = true;
+        try {
+          await sendAction(code, { type: "delete", personId: p.id, personName: name, reason: why });
+          alert("✓ વિનંતી મોકલાઈ.\n\nવડ એડમિનની app ખુલશે ત્યારે લાગુ થશે.\n(તમારો જ વડ હોય તો app refresh કરો.)");
+          back(code);
+        } catch (e) { alert("મોકલાયું નહીં: " + ((e && e.code) || e)); this.disabled = false; }
+      };
     }
 
     showVads();
