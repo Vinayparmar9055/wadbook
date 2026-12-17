@@ -64,23 +64,27 @@ function shakhOf(p){
   return p.ja||"";
 }
 function sameJa(x){
-  const a=((x&&x.ja)||"").trim(), b=(D.ja||"").trim();
+  const me=get(D.me);
+  const a=((x&&x.ja)||"").trim(), b=((me&&me.ja)||D.ja||"").trim();
   return !a||!b||a==b;
 }
 function vadCodes(p){
   const mine=myVadCode();
   if(!p)return {};
+  // બીજી શાખની વ્યક્તિ પર સેવ થયેલો આપણો કોડ અવગણો
+  const pick=(saved,ok)=>(saved!==undefined&&!(saved&&saved===mine&&!ok))?saved:(ok?mine:"");
   if(!twoPlaces(p)){
     const dad=(p.g=="F"&&p.f)?get(p.f):null;
-    return {one:(p.vc!==undefined?p.vc:(sameJa(dad||p)?mine:""))};
+    const ok=sameJa(dad||p);
+    return {one:pick(p.vc,ok)};
   }
   const dad=p.f?get(p.f):null;
   const husb=husbandOf(p);
   const piyarMine=!!(dad&&sameJa(dad));
   const sasriMine=!!(husb&&husb.g!="F"&&sameJa(husb));
   return {
-    piyar:(p.vc!==undefined?p.vc:(piyarMine?mine:"")),
-    sasri:(p.vcS!==undefined?p.vcS:(sasriMine?mine:""))
+    piyar:pick(p.vc,piyarMine),
+    sasri:pick(p.vcS,sasriMine)
   };
 }
 function copyVc(c){
