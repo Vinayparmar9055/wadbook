@@ -32,7 +32,7 @@
     if (document.getElementById("setPage") && window.showSettings) showSettings(true);
   }
 
-  auth.onAuthStateChanged(function (u) { user = u; if (!u) { myVad = null; myReq = null; pendingCount = 0; vadLoaded = false; } refreshAll(); if (u) { autoLink(); window.cloudAutoSave(); loadMyVad(); } });
+  auth.onAuthStateChanged(function (u) { user = u; if (!u) { myVad = null; coVad = null; myReq = null; pendingCount = 0; vadLoaded = false; } refreshAll(); if (u) { autoLink(); window.cloudAutoSave(); loadMyVad(); } });
   auth.getRedirectResult().catch(function () {});
 
   window.cloudLogin = async function () {
@@ -253,6 +253,7 @@
 
   // ---------- Vad code (step 1): admin banave che vad no code ----------
   var myVad = null, vadLoaded = false;
+  var coVad = null; // bija (sah) admin: vad no tree enej-pak nathi, fakt panel
 
   var myReq = null, pendingCount = 0;
 
@@ -271,25 +272,39 @@
 
   async function loadPending() {
     pendingCount = 0;
-    if (!user || !myVad) return;
+    var PV = myVad || coVad;
+    if (!user || !PV) return;
     try {
-      var s = await db.collection("vads").doc(myVad.code).collection("requests").where("status", "==", "pending").get();
+      var s = await db.collection("vads").doc(PV.code).collection("requests").where("status", "==", "pending").get();
       pendingCount = s.size;
     } catch (e) { pendingCount = 0; }
     try {
-      var dq = await db.collection("vads").doc(myVad.code).collection("deathReqs").where("status", "==", "pending").get();
-      pendingCount += dq.size;
+      var dq = await db.collection("vads").doc(PV.code).collection("deathReqs").where("status", "==", "pending").get();
+      pendingCount += myVad ? dq.size : 0;
     } catch (e) {}
   }
 
+  // aa user bija (sah) admin chhe? (vads/{code}.adminUids ma uid hoy)
+  async function loadCoVad() {
+    coVad = null;
+    if (!user || !myReq || myReq.status !== "approved") return;
+    try {
+      var d = await db.collection("vads").doc(myReq.code).get();
+      if (!d.exists) return;
+      var o = d.data();
+      if (Array.isArray(o.adminUids) && o.adminUids.indexOf(user.uid) > -1) coVad = { code: myReq.code, name: o.name || "", jati: o.jati || "" };
+    } catch (e) { coVad = null; }
+  }
+
   async function loadMyVad() {
-    if (!user) { myVad = null; myReq = null; pendingCount = 0; vadLoaded = false; return; }
+    if (!user) { myVad = null; coVad = null; myReq = null; pendingCount = 0; vadLoaded = false; return; }
     try {
       var d = await db.collection("users").doc(user.uid).collection("meta").doc("vad").get();
       myVad = d.exists ? d.data() : null;
     } catch (e) { myVad = null; }
     memberLinked = false;
-    if (myVad) { await loadPending(); myReq = null; } else { await loadMyReq(); pendingCount = 0; if (myReq && myReq.status === "approved") await loadMemberData(); }
+    coVad = null;
+    if (myVad) { await loadPending(); myReq = null; } else { await loadMyReq(); pendingCount = 0; if (myReq && myReq.status === "approved") { await loadMemberData(); await loadCoVad(); if (coVad) await loadPending(); } }
     vadLoaded = true;
     var cd = myVad ? myVad.code : ((myReq && myReq.status === "approved") ? myReq.code : "");
     lset("wadbook-vad-code", cd);
@@ -641,7 +656,9 @@
 
   window.vadAdminPanel = async function () {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
-    if (!myVad) { alert("એડમિન પેનલ ફક્ત વડના એડમિન માટે છે.\n\nપહેલા Settings માં 'મારા વડનો કોડ બનાવો' કરો."); return; }
+    var V = myVad || coVad;
+    var isOwner = !!myVad;
+    if (!V) { alert("એડમિન પેનલ ફક્ત વડના એડમિન માટે છે.\n\nપહેલા Settings માં 'મારા વડનો કોડ બનાવો' કરો."); return; }
     var ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center";
     var box = document.createElement("div");
@@ -653,14 +670,66 @@
     var BR = "padding:9px 16px;border-radius:10px;border:1.5px solid #dc2626;font-weight:800;font-size:14px;color:#dc2626;background:#fff";
     var BB = "padding:8px 14px;border-radius:10px;border:1.5px solid #b45309;font-weight:800;font-size:13.5px;color:#b45309;background:#fff";
     function when(t) { try { return new Date(t).toLocaleDateString("gu-IN"); } catch (e) { return ""; } }
-    var members = {};
+    var members = {}, vadDoc = {};
     function takenMap() { var t = {}; Object.keys(members).forEach(function (u) { if (members[u].personId) t[String(members[u].personId)] = u; }); return t; }
+    // ---- vad na admin (1 thi 3) ----
+    function coUids() { return Array.isArray(vadDoc.adminUids) ? vadDoc.adminUids : []; }
+    function adminsHtml() {
+      var co = coUids();
+      var h = '<div style="font-weight:800;margin-top:8px">👥 વડના એડમિન (' + (1 + co.length) + '/3)</div>' +
+        '<div style="' + CARD + '"><b>' + esc(vadDoc.adminName || "-") + '</b> <span style="font-size:12px;color:#a16207;font-weight:800">• મુખ્ય (વડ બનાવનાર)</span></div>';
+      co.forEach(function (u) {
+        var m = members[u];
+        h += '<div style="' + CARD + ';display:flex;justify-content:space-between;align-items:center;gap:8px"><b>' + esc((m && m.name) || "એડમિન") + (m && m.ja ? ' ' + esc(m.ja) : '') + '</b>' +
+          (isOwner ? '<button data-rmadm="' + esc(u) + '" style="' + BR + '">કાઢો</button>' : '') + '</div>';
+      });
+      if (isOwner && co.length < 2) h += '<button id="adAddAdm" style="' + BB + ';width:100%;margin:4px 0">➕ બીજા એડમિન ઉમેરો (સભ્યોમાંથી)</button>';
+      if (isOwner && co.length >= 2) h += '<div style="font-size:12px;color:#78716c;font-weight:700">વડમાં વધુમાં વધુ 3 એડમિન રાખી શકાય.</div>';
+      if (!isOwner) h += '<div style="font-size:12px;color:#78716c;font-weight:700">તમે આ વડના સહ-એડમિન છો: વિનંતી જોઈ/મંજૂર કરી શકો. મરણ નોંધ મંજૂર અને એડમિન બદલવું ફક્ત વડ બનાવનાર કરી શકે.</div>';
+      return h;
+    }
+    async function addAdminPicker() {
+      var co = coUids();
+      var elig = Object.keys(members).filter(function (u) { return u !== user.uid && co.indexOf(u) < 0; });
+      var h = '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:18px;font-weight:800">➕ એડમિન પસંદ કરો</div><button id="adBack" style="' + BB + '">← પાછા</button></div>' +
+        '<div style="font-size:12.5px;color:#78716c;font-weight:700;margin:6px 0">ફક્ત તમારા વડમાં જોડાયેલા (લોગિન) સભ્યો પસંદ થઈ શકે.</div>';
+      if (!elig.length) h += '<div style="font-weight:700;padding:10px 0">કોઈ સભ્ય ઉપલબ્ધ નથી. પહેલા સભ્યને વડમાં જોડાવા કહો (તમારો વડ-કોડ આપો).</div>';
+      elig.forEach(function (u) {
+        var m = members[u];
+        h += '<div style="' + CARD + ';display:flex;justify-content:space-between;align-items:center;gap:8px"><b>' + esc(m.name || "-") + (m.ja ? ' ' + esc(m.ja) : '') + '</b>' +
+          '<button data-pick="' + esc(u) + '" style="' + BG + '">એડમિન બનાવો</button></div>';
+      });
+      box.innerHTML = h;
+      box.querySelector("#adBack").onclick = render;
+      box.querySelectorAll("button[data-pick]").forEach(function (bt) {
+        bt.onclick = async function () {
+          var u = bt.getAttribute("data-pick"), m = members[u];
+          if (!confirm("'" + (m.name || "") + "' ને આ વડના એડમિન બનાવવા છે?\n\nએ સભ્ય વિનંતી મંજૂર/નામંજૂર કરી શકશે.")) return;
+          try {
+            await db.collection("vads").doc(V.code).update({ adminUids: firebase.firestore.FieldValue.arrayUnion(u) });
+            toast("✓ એડમિન ઉમેરાયા");
+          } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
+          render();
+        };
+      });
+    }
+    async function removeAdmin(u) {
+      var m = members[u];
+      if (!confirm("'" + ((m && m.name) || "") + "' ને એડમિન માંથી કાઢવા છે?")) return;
+      try {
+        await db.collection("vads").doc(V.code).update({ adminUids: firebase.firestore.FieldValue.arrayRemove(u) });
+        toast("✓ એડમિન કાઢ્યા");
+      } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
+      render();
+    }
+
     async function render() {
       box.innerHTML = '<div style="text-align:center;font-weight:800;padding:20px">⏳ લોડ થઈ રહ્યું છે...</div>';
       var pend = [], deaths = [];
       members = {};
       try {
-        var base = db.collection("vads").doc(myVad.code);
+        var base = db.collection("vads").doc(V.code);
+        var vd = await base.get(); vadDoc = vd.exists ? vd.data() : {};
         var a = await base.collection("requests").where("status", "==", "pending").get();
         var b = await base.collection("members").get();
         a.forEach(function (d) { pend.push(d.data()); });
@@ -678,7 +747,8 @@
       pendingCount = pend.length + deaths.length;
       var mids = Object.keys(members);
       var h = '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:18px;font-weight:800">🛡️ એડમિન પેનલ</div><button id="adX" style="' + BR + '">બંધ</button></div>' +
-        '<div style="font-size:13px;color:#78716c;font-weight:700;margin:4px 0 8px">' + esc(myVad.name || "") + ' • કોડ: <b style="color:#5c190d">' + esc(myVad.code) + '</b></div>' +
+        '<div style="font-size:13px;color:#78716c;font-weight:700;margin:4px 0 8px">' + esc(V.name || "") + ' • કોડ: <b style="color:#5c190d">' + esc(V.code) + '</b></div>' +
+        adminsHtml() +
         '<div style="font-weight:800;margin-top:8px">નવી વિનંતીઓ (' + pend.length + ')</div>';
       if (!pend.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હાલ કોઈ નવી વિનંતી નથી.</div>';
       pend.forEach(function (r) {
@@ -694,7 +764,7 @@
           '<div style="font-size:13px;color:#57534e;font-weight:700;margin:3px 0">' + [r.fatherName ? "પિતા: " + esc(r.fatherName) : "", r.village ? "ગામ: " + esc(r.village) : ""].filter(Boolean).join(" • ") + '</div>' +
           '<div style="font-size:12.5px;color:#78716c;font-weight:700">વિનંતી: ' + esc(r.byName || "") + ' ' + esc(r.byEmail || "") + ' • ' + esc(when(r.createdAt)) + '</div>' +
           '<div style="font-size:12.5px;color:#b45309;font-weight:700;margin-top:4px">મંજૂર કરશો તો પ્રોફાઇલમાં નામ આગળ "સ્વ." આવશે (પત્નીમાં "ગં.સ્વ.")</div>' +
-          '<div style="display:flex;gap:10px;margin-top:10px"><button data-dok="' + esc(r.id) + '" style="' + BG + '">✓ મંજૂર</button><button data-dno="' + esc(r.id) + '" style="' + BR + '">✕ નામંજૂર</button></div></div>';
+          '<div style="display:flex;gap:10px;margin-top:10px">' + (isOwner ? '<button data-dok="' + esc(r.id) + '" style="' + BG + '">✓ મંજૂર</button>' : '') + '<button data-dno="' + esc(r.id) + '" style="' + BR + '">✕ નામંજૂર</button></div></div>';
       });
       h += '<div style="font-weight:800;margin-top:14px">વડના સભ્યો (' + mids.length + ')</div>';
       if (!mids.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હજુ કોઈ નથી.</div>';
@@ -707,6 +777,8 @@
       });
       box.innerHTML = h;
       box.querySelector("#adX").onclick = close;
+      var addBtn = box.querySelector("#adAddAdm"); if (addBtn) addBtn.onclick = addAdminPicker;
+      box.querySelectorAll("button[data-rmadm]").forEach(function (bt) { bt.onclick = function () { removeAdmin(bt.getAttribute("data-rmadm")); }; });
       var all = {}; pend.forEach(function (r) { all[r.uid] = r; });
       box.querySelectorAll("button[data-ok]").forEach(function (bt) { bt.onclick = function () { approve(all[bt.getAttribute("data-ok")]); }; });
       box.querySelectorAll("button[data-no]").forEach(function (bt) { bt.onclick = function () { reject(all[bt.getAttribute("data-no")]); }; });
@@ -715,12 +787,17 @@
       box.querySelectorAll("button[data-dno]").forEach(function (bt) { bt.onclick = function () { decideDeath(allD[bt.getAttribute("data-dno")], "rejected"); }; });
       box.querySelectorAll("button[data-link]").forEach(function (bt) { bt.onclick = function () { relink(bt.getAttribute("data-link")); }; });
     }
+    function needTree() {
+      if (!isOwner && !window.wbMemberMode) { alert("વડનું ઝાડ તમારા ફોનમાં હજુ આવ્યું નથી.\n\nપહેલા તમારી પ્રોફાઇલ વડ સાથે જોડાયેલી હોવી જોઈએ અને 'વડ-મોડ' ચાલુ હોવો જોઈએ (Settings)."); return false; }
+      return true;
+    }
     async function approve(r) {
       if (!r) return;
+      if (!needTree()) return;
       var pid = await pickPerson(r, takenMap());
       if (pid === false) return;
       try {
-        var vref = db.collection("vads").doc(myVad.code);
+        var vref = db.collection("vads").doc(V.code);
         var batch = db.batch();
         batch.update(vref.collection("requests").doc(r.uid), { status: "approved", decidedAt: new Date().toISOString() });
         batch.set(vref.collection("members").doc(r.uid), { uid: r.uid, name: r.name || "", ja: r.ja || "", village: r.village || "", joinedAt: new Date().toISOString(), personId: pid });
@@ -734,13 +811,14 @@
       if (!r) return;
       if (!confirm("નામંજૂર કરવું છે?\n\n" + (r.name || ""))) return;
       try {
-        await db.collection("vads").doc(myVad.code).collection("requests").doc(r.uid).update({ status: "rejected", decidedAt: new Date().toISOString() });
+        await db.collection("vads").doc(V.code).collection("requests").doc(r.uid).update({ status: "rejected", decidedAt: new Date().toISOString() });
         toast("✓ નામંજૂર કર્યું");
       } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
       render();
     }
     async function decideDeath(r, status) {
       if (!r) return;
+      if (status === "approved" && !isOwner) { alert("મરણ નોંધ મંજૂર ફક્ત વડ બનાવનાર એડમિન કરી શકે."); return; }
       var p = null;
       if (status === "approved") {
         p = D.ps.filter(function (x) { return String(x.id) === String(r.pid) && (!r.n || x.n === r.n); })[0] || null;
@@ -751,17 +829,18 @@
       if (!confirm((status === "approved" ? "મંજૂર કરવું છે? પ્રોફાઇલમાં 'સ્વ.' આવી જશે.\n\n" : "નામંજૂર કરવું છે?\n\n") + (r.name || ""))) return;
       try {
         if (status === "approved" && p) { p.s = "d"; save(); }
-        await db.collection("vads").doc(myVad.code).collection("deathReqs").doc(r.id).update({ status: status, decidedAt: new Date().toISOString() });
+        await db.collection("vads").doc(V.code).collection("deathReqs").doc(r.id).update({ status: status, decidedAt: new Date().toISOString() });
         toast(status === "approved" ? "✓ મંજૂર થયું, પ્રોફાઇલમાં સ્વ. આવી ગયું" : "✓ નામંજૂર કર્યું");
       } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
       render();
     }
     async function relink(u) {
       var m = members[u]; if (!m) return;
+      if (!needTree()) return;
       var pid = await pickPerson({ name: m.name, village: m.village, birthYear: "" }, takenMap());
       if (pid === false) return;
       try {
-        await db.collection("vads").doc(myVad.code).collection("members").doc(u).update({ personId: pid });
+        await db.collection("vads").doc(V.code).collection("members").doc(u).update({ personId: pid });
         publishVad();
         toast("✓ પ્રોફાઇલ જોડાઈ");
       } catch (e) { alert("થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
@@ -797,6 +876,7 @@
         '<div class="st-row" onclick="vadCancelReq()"><span>✕ વિનંતી રદ કરો</span><em>›</em></div>';
     } else if (myReq && myReq.status === "approved") {
       h += '<div class="st-row"><span>✓ તમે વડના સભ્ય બન્યા</span><b>' + esc(myReq.code) + '</b></div>';
+      if (coVad) h += '<div class="st-row" onclick="vadAdminPanel()"><span>🛡️ એડમિન પેનલ (સહ-એડમિન)</span><em>' + pendingCount + '</em></div>';
       if (window.wbMemberMode) {
         h += '<div class="st-row"><span>તમે ફક્ત તમારી પ્રોફાઇલ ફેરવી શકો</span></div>' +
           '<div class="st-row" onclick="vadLeaveMode()"><span>🚪 વડ-મોડ માંથી બહાર નીકળો</span><em>›</em></div>';
