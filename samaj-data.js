@@ -118,13 +118,26 @@ const SAMAJ_NAME_FIXES = {
   "જમપુર": "જામપુર"
 };
 
+// બધા વડ માટેની સહિયારી યાદી / સુધારા (Firebase માંથી આવે છે, ફોનમાં કેશ થાય છે)
+const PLACES_CACHE_KEY = "wadbook-places-cache";
+let _PC = (function () { try { return JSON.parse(localStorage.getItem(PLACES_CACHE_KEY) || "{}") || {}; } catch (e) { return {}; } })();
+let _FIXMAP = {};
+function _rebuildFixMap() { _FIXMAP = Object.assign({}, SAMAJ_NAME_FIXES, (_PC && _PC.fixes) || {}); }
+_rebuildFixMap();
+function wbSetPlacesCache(o) {
+  _PC = o || {};
+  _rebuildFixMap();
+  try { localStorage.setItem(PLACES_CACHE_KEY, JSON.stringify(_PC)); } catch (e) {}
+}
+function wbGetPlacesCache() { return _PC || {}; }
+
 function cleanSamajName(s) {
   const c = String(s || "")
     .replace(/[\(\[（][^\)\]）]*[\)\]）]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
-  return SAMAJ_NAME_FIXES[c] || c;
+  return _FIXMAP[c] || c;
 }
 
 /**
@@ -132,7 +145,7 @@ function cleanSamajName(s) {
  */
 function fixSamajName(raw) {
   const v = String(raw || "").replace(/[\(\[（][^\)\]）]*[\)\]）]/g, " ").replace(/\s+/g, " ").trim();
-  return SAMAJ_NAME_FIXES[v.toLowerCase()] || v;
+  return _FIXMAP[v.toLowerCase()] || v;
 }
 
 /**
@@ -268,6 +281,7 @@ function addExtraPlace(type, raw) {
   const k = type === "shakh" ? "shakh" : "village";
   extra[k].push(name);
   try { localStorage.setItem(EXTRA_PLACES_KEY, JSON.stringify(extra)); } catch (e) {}
+  try { if (window.wbPushPlace) window.wbPushPlace(k, name); } catch (e) {}
   return { added: true, name };
 }
 
@@ -286,6 +300,11 @@ function getDynamicSamajLists() {
     const exists = list.some(n => samajNameVariants(n).includes(key));
     if (!exists) list.push(val);
   };
+
+  // બધા વડમાંથી સહિયારી (Firebase) યાદી
+  const pc = wbGetPlacesCache();
+  (pc.village || []).forEach(v => addIfNew(villages, "village", v));
+  (pc.shakh || []).forEach(v => addIfNew(shakh, "shakh", v));
 
   // આ ફોનમાં હાથે ઉમેરેલા ગામ / શાખ
   const extra = getExtraPlaces();

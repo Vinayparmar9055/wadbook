@@ -95,7 +95,8 @@
       } catch (e) { fail(e); return; }
       vads.sort(function (a, b) { return String(a.name || a._id).localeCompare(String(b.name || b._id)); });
       var h = head("👑 મુખ્ય એડમિન") +
-        '<div style="font-size:13px;color:#78716c;font-weight:700;margin:4px 0 8px">કુલ વડ: <b style="color:#5c190d">' + vads.length + '</b></div>';
+        '<div style="font-size:13px;color:#78716c;font-weight:700;margin:4px 0 8px">કુલ વડ: <b style="color:#5c190d">' + vads.length + '</b></div>' +
+        '<button id="saPlaces" style="' + BTN + ';width:100%;margin-bottom:6px">📍 ગામ / શાખ યાદી અને સુધારા</button>';
       if (!vads.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હજુ કોઈ વડ નથી.</div>';
       vads.forEach(function (v) {
         h += '<div style="' + CARD + '"><div style="font-size:16px;font-weight:800">' + esc(v.name || v._id) + '</div>' +
@@ -108,6 +109,79 @@
       wire();
       box.querySelectorAll("button[data-v]").forEach(function (b) {
         b.onclick = function () { showVad(b.getAttribute("data-v")); };
+      });
+      var pb = box.querySelector("#saPlaces"); if (pb) pb.onclick = showPlaces;
+    }
+
+    // ----- gaam / shakh ni sahiyari yadi -----
+    async function showPlaces() {
+      loading();
+      var places = [], fixes = [];
+      try {
+        var r = await Promise.all([db.collection("places").get(), db.collection("placeFixes").get()]);
+        r[0].forEach(function (d) { var o = d.data(); o._id = d.id; places.push(o); });
+        r[1].forEach(function (d) { var o = d.data(); o._id = d.id; fixes.push(o); });
+      } catch (e) { fail(e, showVads); return; }
+      places.sort(function (a, b) { return String(a.type + a.name).localeCompare(String(b.type + b.name)); });
+      var h = head("📍 ગામ / શાખ", showVads) +
+        '<div style="font-size:12.5px;color:#78716c;font-weight:700;margin:6px 0">સભ્યોએ ઉમેરેલા નવા નામ: ' + places.length + ' • સુધારા: ' + fixes.length + '</div>' +
+        '<button id="saAddFix" style="' + BTN + ';width:100%;margin:6px 0">➕ જોડણી સુધારો ઉમેરો (જૂનું → નવું)</button>' +
+        '<div style="font-weight:800;margin-top:10px">સુધારા (બધા વડમાં લાગુ)</div>';
+      if (!fixes.length) h += '<div style="color:#78716c;font-weight:700;padding:6px 0">હજુ કોઈ સુધારો નથી.</div>';
+      fixes.forEach(function (f) {
+        h += '<div style="' + CARD + ';display:flex;justify-content:space-between;align-items:center;gap:8px"><b>' + esc(f.from) + ' → ' + esc(f.to) + '</b>' +
+          '<button data-df="' + esc(f._id) + '" style="' + BTNR + '">🗑️</button></div>';
+      });
+      h += '<div style="font-weight:800;margin-top:14px">નવા ઉમેરાયેલા ગામ / શાખ</div>';
+      if (!places.length) h += '<div style="color:#78716c;font-weight:700;padding:6px 0">હજુ કોઈ નથી.</div>';
+      places.forEach(function (p) {
+        h += '<div style="' + CARD + '"><b>' + (p.type === "shakh" ? "શાખ" : "ગામ") + ': ' + esc(p.name) + '</b>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button data-rn="' + esc(p._id) + '" style="' + BTN + '">✏️ નામ સુધારો</button>' +
+          '<button data-dp="' + esc(p._id) + '" style="' + BTNR + '">🗑️</button></div></div>';
+      });
+      box.innerHTML = h;
+      wire(showVads);
+      var byId = {}; places.forEach(function (p) { byId[p._id] = p; });
+      async function done() { try { if (window.wbPlacesPull) await window.wbPlacesPull(); } catch (e) {} showPlaces(); }
+      function fixDoc(from) { return "f" + window.wbHash(from); }
+      async function saveFix(from, to, type) {
+        from = String(from).replace(/\s+/g, " ").trim().toLowerCase();
+        to = String(to).replace(/\s+/g, " ").trim();
+        if (!from || !to || from === to.toLowerCase()) throw new Error("ખોટું નામ");
+        var b = db.batch();
+        b.set(db.collection("placeFixes").doc(fixDoc(from)), { from: from, to: to, type: type || "", by: user.uid, createdAt: new Date().toISOString() });
+        b.set(db.collection("places").doc(window.wbPlaceId(type || "village", to)), { type: type || "village", name: to, by: user.uid, createdAt: new Date().toISOString() });
+        await b.commit();
+      }
+      box.querySelector("#saAddFix").onclick = async function () {
+        var from = prompt("જૂનું / ખોટું નામ (દા.ત. ટડાય):"); if (!from) return;
+        var to = prompt("સાચું નામ (દા.ત. ટડાવ):"); if (!to) return;
+        var type = confirm("આ ગામ / શહેર છે? (OK = ગામ, Cancel = શાખ)") ? "village" : "shakh";
+        try { await saveFix(from, to, type); await done(); } catch (e) { alert("થયું નહીં: " + ((e && (e.code || e.message)) || e)); }
+      };
+      box.querySelectorAll("button[data-df]").forEach(function (b) {
+        b.onclick = async function () {
+          if (!confirm("આ સુધારો કાઢી નાખવો છે?")) return;
+          try { await db.collection("placeFixes").doc(b.getAttribute("data-df")).delete(); await done(); } catch (e) { alert("થયું નહીં: " + ((e && e.code) || e)); }
+        };
+      });
+      box.querySelectorAll("button[data-dp]").forEach(function (b) {
+        b.onclick = async function () {
+          var p = byId[b.getAttribute("data-dp")];
+          if (!confirm("'" + p.name + "' યાદીમાંથી કાઢવું છે?\n(કોઈ સભ્યની પ્રોફાઇલમાં આ નામ હશે તો તે ફરી આવી શકે.)")) return;
+          try { await db.collection("places").doc(p._id).delete(); await done(); } catch (e) { alert("થયું નહીં: " + ((e && e.code) || e)); }
+        };
+      });
+      box.querySelectorAll("button[data-rn]").forEach(function (b) {
+        b.onclick = async function () {
+          var p = byId[b.getAttribute("data-rn")];
+          var to = prompt("'" + p.name + "' નું સાચું નામ:", p.name); if (!to || to.trim() === p.name) return;
+          try {
+            await saveFix(p.name, to, p.type);
+            await db.collection("places").doc(p._id).delete();
+            await done();
+          } catch (e) { alert("થયું નહીં: " + ((e && (e.code || e.message)) || e)); }
+        };
       });
     }
 
