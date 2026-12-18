@@ -63,10 +63,32 @@ function shakhOf(p){
   }
   return p.ja||"";
 }
+// મારા પોતાના વડની લાઇન: હું, મારા પિતા-દાદા... અને તેમના બધા વંશજો + પત્નીઓ
+function myLineSet(){
+  const S=new Set();
+  if(!D.me)return S;
+  let top=get(D.me),g=0;
+  while(top&&top.f&&get(top.f)&&g++<60)top=get(top.f);
+  if(!top)return S;
+  const q=[top];
+  while(q.length){
+    const x=q.pop();
+    if(S.has(x.id))continue;
+    S.add(x.id);
+    D.ps.forEach(c=>{
+      if(c.f==x.id)q.push(c);
+      if(c.sp==x.id||(x.sp&&c.id==x.sp))S.add(c.id);
+    });
+  }
+  return S;
+}
 function sameJa(x){
   const me=get(D.me);
   const a=((x&&x.ja)||"").trim(), b=((me&&me.ja)||D.ja||"").trim();
-  return !a||!b||a==b;
+  if(a&&b)return a==b;
+  // જાતિ ખાલી હોય તો: ફક્ત મારા વડની લાઇનમાં હોય તો જ મારો કોડ
+  if(!x||!D.me)return true;
+  return myLineSet().has(x.id);
 }
 function vadCodes(p){
   const mine=myVadCode();
