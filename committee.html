@@ -74,13 +74,21 @@
 <div class="wrap" id="app"></div>
 <div id="sheetHost"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 (function(){
-  const KEY = "wadbook-committee-v1";
+  const KEY = "wadbook-committee-v1";            // જૂનો (ફક્ત આ ફોનનો) ડેટા
+  const CACHE = "wadbook-committee-cache";       // ઓનલાઈન ડેટાની નકલ (ફક્ત વાંચવા)
+  const ADMIN_HASHES = ['4638ffa9cd77b5b6be664eaba875a3d012964f5903c77362aa8bf6dfaf9c9189'];
+  const cityId = n => "c_" + String(n || "").trim().replace(/[\s\/\\.#$\[\]]+/g, "_");
   const POSTS = ["પ્રમુખશ્રી","ઉપપ્રમુખશ્રી","મંત્રીશ્રી","સહમંત્રીશ્રી","ખજાનચીશ્રી","કારોબારી સભ્યશ્રી"];
   const POST_TITLE = {"પ્રમુખશ્રી":"પ્રમુખશ્રી","ઉપપ્રમુખશ્રી":"ઉપપ્રમુખશ્રી","મંત્રીશ્રી":"મંત્રીશ્રી","સહમંત્રીશ્રી":"સહમંત્રીશ્રી","ખજાનચીશ્રી":"ખજાનચીશ્રી","કારોબારી સભ્યશ્રી":"કારોબારી સભ્યો"};
 
-  let DB;
+  let DB = { cities: [] };
+  let db = null, user = null, isSuper = false, myRole = null, cloudErr = "", unsubs = [];
   let view = "cities";   // cities | city
   let curCity = null;
   let q = "";
@@ -111,37 +119,74 @@
     return `<div><span class="term${old ? " old" : ""}">🗓️ ${esc(txt)}${old ? " • મુદત પૂરી" : ""}</span></div>`;
   }
 
-  function seed() {
-    const m = (post, name) => ({ id: uid(), post, name, mobile: "", village: "", note: "", photo: "" });
-    return {
-      cities: [{
-        id: uid(),
-        name: "સમસ્ત બનાસકાંઠા ગુર્જર પ્રજાપતિ જ્ઞાતિ",
-        members: [
-          m("પ્રમુખશ્રી", "જસુભાઈ મનજીભાઈ પરમાર"),
-          m("ઉપપ્રમુખશ્રી", "કાજાભાઈ ચતરાભાઈ પ્રજાપતિ"),
-          m("મંત્રીશ્રી", "સવજીભાઈ આણંદભાઈ ભટ્ટી"),
-          m("કારોબારી સભ્યશ્રી", "ગંગારામભાઈ માસંગભાઈ રાઠોડ"),
-          m("કારોબારી સભ્યશ્રી", "માવજીભાઈ જગજીવનભાઈ ટડાવા"),
-          m("કારોબારી સભ્યશ્રી", "મહેન્દ્રભાઈ હેમાભાઈ ચૌહાણ"),
-          m("કારોબારી સભ્યશ્રી", "કિરણભાઈ કાજાભાઈ સાયડિયા"),
-          m("કારોબારી સભ્યશ્રી", "શંકરભાઈ ખોડીદાસભાઈ પરમાર")
-        ]
-      }]
-    };
+  function legacy() {
+    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.cities) && d.cities.length) return d; } catch (e) {}
+    return null;
   }
-  function load() {
+  function loadCache() {
+    try { const d = JSON.parse(localStorage.getItem(CACHE)); if (d && Array.isArray(d.cities)) return d; } catch (e) {}
+    return { cities: [] };
+  }
+  function saveCache() { try { localStorage.setItem(CACHE, JSON.stringify(DB)); } catch (e) {} }
+  const canEditCity = c => !!(c && (isSuper || (myRole && myRole.role === "cityPramukh" && myRole.city === c.name)));
+  function needLogin() { alert("ઓનલાઈન લૉગિન નથી. Wadbook એપમાં Google લૉગિન કરી આ પેજ ફરી ખોલો."); }
+  function denied() { alert("આ ફેરફાર ફક્ત મુખ્ય એડમિન અથવા આ શહેરના પ્રમુખ કરી શકે."); }
+  function dbErr(e) { console.warn(e); alert("સેવ થયું નથી: " + ((e && e.code) || e)); }
+  function statusHtml() {
+    let t, bg;
+    if (!db) { bg = "#fde2e2"; t = "🔴 Firebase ચાલુ નથી" + (cloudErr ? " (" + cloudErr + ")" : "") + " • ફક્ત જોઈ શકાય"; }
+    else if (!user) { bg = "#fde2e2"; t = "🔴 લૉગિન નથી: Wadbook એપમાં Google લૉગિન કરી આ પેજ ફરી ખોલો • ફક્ત જોઈ શકાય"; }
+    else if (isSuper) { bg = "#dcfce7"; t = "👑 મુખ્ય એડમિન • બધી સમિતિ ફેરવી શકાય"; }
+    else if (myRole && myRole.role === "cityPramukh") { bg = "#dcfce7"; t = "🏛️ શહેર પ્રમુખ: " + esc(myRole.city) + " • તમારા શહેરની સમિતિ ફેરવી શકાય"; }
+    else { bg = "#f3f4f6"; t = "👁️ ફક્ત જોવા માટે"; }
+    return `<div style="background:${bg};border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:800;margin:0 0 10px">${t}</div>`;
+  }
+
+  // ---------- ઓનલાઈન (Firebase) ----------
+  let rawCities = [], rawMembers = [];
+  function rebuild() {
+    const map = {};
+    DB.cities = rawCities.map(c => (map[c.id] = { id: c.id, name: c.name || c.id, members: [] }));
+    rawMembers.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach(m => { if (map[m.cityId]) map[m.cityId].members.push(m); });
+    DB.cities.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    saveCache();
+    if (view === "city" && !getCity(curCity)) view = "cities";
+    render();
+  }
+  function listen() {
+    unsubs.forEach(f => { try { f(); } catch (e) {} }); unsubs = [];
+    unsubs.push(db.collection("wadbook_committee").onSnapshot(sn => {
+      rawCities = []; sn.forEach(d => rawCities.push(Object.assign({ id: d.id }, d.data()))); rebuild();
+    }, e => { cloudErr = (e && e.code) || "error"; render(); }));
+    unsubs.push(db.collection("wadbook_committee_members").onSnapshot(sn => {
+      rawMembers = []; sn.forEach(d => rawMembers.push(Object.assign({}, d.data(), { id: d.id }))); rebuild();
+    }, e => { cloudErr = (e && e.code) || "error"; render(); }));
+  }
+  async function startCloud() {
     try {
-      const d = JSON.parse(localStorage.getItem(KEY));
-      if (d && Array.isArray(d.cities)) return d;
-    } catch (e) {}
-    const s = seed();
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
-    return s;
-  }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; }
-    catch (e) { alert("ડેટા સેવ થયો નથી (ફોન માં જગ્યા ભરાઈ ગઈ છે). નાનો ફોટો વાપરો."); return false; }
+      if (typeof firebase !== "undefined") {
+        if (!firebase.apps.length && typeof firebaseConfig !== "undefined") firebase.initializeApp(firebaseConfig);
+        if (firebase.apps.length) db = firebase.firestore();
+      }
+    } catch (e) { cloudErr = String(e && e.message || e); }
+    if (!db) { render(); return; }
+    firebase.auth().onAuthStateChanged(async u => {
+      user = u || null; isSuper = false; myRole = null;
+      if (u) {
+        try {
+          if (u.email && window.crypto && crypto.subtle) {
+            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(u.email.trim().toLowerCase()));
+            const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+            isSuper = ADMIN_HASHES.includes(hex);
+          }
+        } catch (e) {}
+        try { const r = await db.collection("roles").doc(u.uid).get(); if (r.exists) myRole = r.data(); } catch (e) {}
+        listen();
+      } else {
+        unsubs.forEach(f => { try { f(); } catch (e) {} }); unsubs = [];
+      }
+      render();
+    });
   }
   const getCity = id => DB.cities.find(c => c.id === id);
 
@@ -154,22 +199,25 @@
   function renderCities() {
     $("#ttl").innerHTML = 'સમિતિ / કારોબારી<small>શહેર મુજબ પ્રમુખ, મંત્રી અને સભ્યો</small>';
     const list = DB.cities.filter(c => !q || c.name.toLowerCase().includes(q.toLowerCase()));
-    let h = RULES_HTML + `<input class="search" id="q" type="search" placeholder="🔍 શહેર / સમિતિ શોધો..." value="${esc(q)}" oninput="WBC.search(this.value)">
-      <div class="row"><button class="btn p full" onclick="WBC.addCity()">➕ નવું શહેર / સમિતિ ઉમેરો</button></div>`;
+    let h = statusHtml() + RULES_HTML + `<input class="search" id="q" type="search" placeholder="🔍 શહેર / સમિતિ શોધો..." value="${esc(q)}" oninput="WBC.search(this.value)">`;
+    if (isSuper) {
+      h += `<div class="row"><button class="btn p full" onclick="WBC.addCity()">➕ નવું શહેર / સમિતિ ઉમેરો</button></div>`;
+      if (legacy()) h += `<div class="row"><button class="btn w full" onclick="WBC.migrate()">📤 આ ફોનની જૂની સમિતિ ઓનલાઈન મૂકો</button></div>`;
+    }
     if (!list.length) {
-      h += `<div class="empty">કોઈ સમિતિ મળી નથી.<br>ઉપર "નવું શહેર / સમિતિ ઉમેરો" દબાવો.</div>`;
+      h += `<div class="empty">કોઈ સમિતિ મળી નથી.${isSuper ? '<br>ઉપર "નવું શહેર / સમિતિ ઉમેરો" દબાવો.' : ""}</div>`;
     } else {
       h += `<div class="grid">` + list.map(c =>
-        `<div class="city" onclick="WBC.open('${c.id}')"><b>${esc(c.name)}</b><span class="pill">👥 ${c.members.length} સભ્યો</span></div>`
+        `<div class="city" onclick="WBC.open('${esc(c.id)}')"><b>${esc(c.name)}</b><span class="pill">👥 ${c.members.length} સભ્યો</span></div>`
       ).join("") + `</div>`;
     }
-    h += `<div class="note">નોંધ: આ યાદી આ ફોનમાં સેવ થાય છે. એપ અનઇન્સ્ટોલ કરવાથી કે ડેટા ક્લિયર કરવાથી આ યાદી ડિલીટ થઈ શકે છે.</div>`;
+    h += `<div class="note">નોંધ: આ સમિતિ ઓનલાઈન છે. દરેક શહેરના પ્રમુખ પોતાના શહેરની સમિતિ જ ફેરવી શકે છે.</div>`;
     $("#app").innerHTML = h;
     const el = $("#q");
     if (el && q) { el.focus(); try { el.setSelectionRange(q.length, q.length); } catch (e) {} }
   }
 
-  function memberCard(m) {
+  function memberCard(m, can) {
     const initial = esc((m.name || "?").trim().charAt(0));
     const ph = m.photo ? `<img src="${m.photo}" alt="">` : initial;
     const lines = [];
@@ -187,8 +235,8 @@
         ${termHtml(m)}
         <div class="act">
           ${tel ? `<a class="call" href="tel:${esc(tel)}">📞 ફોન કરો</a>` : ""}
-          <button onclick="WBC.editMember('${m.id}')">✏️ ફેરવો</button>
-          <button onclick="WBC.delMember('${m.id}')">🗑️ કાઢો</button>
+          ${can ? `<button onclick="WBC.editMember('${esc(m.id)}')">✏️ ફેરવો</button>
+          <button onclick="WBC.delMember('${esc(m.id)}')">🗑️ કાઢો</button>` : ""}
         </div>
       </div>
     </div>`;
@@ -197,21 +245,22 @@
   function renderCity() {
     const c = getCity(curCity);
     if (!c) { view = "cities"; return render(); }
+    const can = canEditCity(c);
     $("#ttl").innerHTML = esc(c.name) + '<small>' + c.members.length + ' સભ્યો</small>';
-    let h = RULES_HTML + `<div class="row">
-      <button class="btn p" onclick="WBC.addMember()">➕ સભ્ય ઉમેરો</button>
+    let h = statusHtml() + RULES_HTML + `<div class="row">
+      ${can ? `<button class="btn p" onclick="WBC.addMember()">➕ સભ્ય ઉમેરો</button>` : ""}
       <button class="btn w" onclick="WBC.share()">📤 શેર કરો</button>
-      <button class="btn d" onclick="WBC.delCity()">🗑️ સમિતિ કાઢો</button>
+      ${isSuper ? `<button class="btn d" onclick="WBC.delCity()">🗑️ સમિતિ કાઢો</button>` : ""}
     </div>`;
     if (!c.members.length) {
-      h += `<div class="empty">હજુ કોઈ સભ્ય ઉમેર્યા નથી.<br>"➕ સભ્ય ઉમેરો" દબાવી પ્રમુખ, મંત્રી, સભ્યો ઉમેરો.</div>`;
+      h += `<div class="empty">હજુ કોઈ સભ્ય ઉમેર્યા નથી.${can ? '<br>"➕ સભ્ય ઉમેરો" દબાવી પ્રમુખ, મંત્રી, સભ્યો ઉમેરો.' : ""}</div>`;
     }
     const known = new Set(POSTS);
     const groups = POSTS.concat(Array.from(new Set(c.members.map(m => m.post).filter(p => !known.has(p)))));
     groups.forEach(p => {
       const ms = c.members.filter(m => m.post === p);
       if (!ms.length) return;
-      h += `<div class="grp">${esc(POST_TITLE[p] || p)} (${ms.length})</div>` + ms.map(memberCard).join("");
+      h += `<div class="grp">${esc(POST_TITLE[p] || p)} (${ms.length})</div>` + ms.map(m => memberCard(m, can)).join("");
     });
     $("#app").innerHTML = h;
   }
@@ -309,29 +358,58 @@
         <div class="row" style="margin:14px 0 0"><button class="btn p" style="flex:1" onclick="WBC.saveCity('${c.id}')">✔ સેવ કરો</button><button class="btn s" onclick="WBC.close()">રદ</button></div>`);
     },
     saveCity(id) {
+      if (!isSuper) return denied();
+      if (!db || !user) return needLogin();
       const name = ($("#fCity").value || "").trim();
       if (!name) { alert("નામ લખો."); return; }
-      if (id) { getCity(id).name = name; }
-      else { const c = { id: uid(), name, members: [] }; DB.cities.push(c); curCity = c.id; view = "city"; }
-      save(); closeSheet(); render();
+      const cid = cityId(name);
+      db.collection("wadbook_committee").doc(cid).set({ name, createdAt: Date.now() }, { merge: true })
+        .then(() => { curCity = cid; view = "city"; closeSheet(); render(); })
+        .catch(dbErr);
     },
-    delCity() {
+    async delCity() {
       const c = getCity(curCity); if (!c) return;
+      if (!isSuper) return denied();
       if (!confirm('"' + c.name + '" ની આખી સમિતિ કાઢી નાખવી છે?')) return;
-      DB.cities = DB.cities.filter(x => x.id !== c.id);
-      save(); view = "cities"; render();
+      try {
+        const b = db.batch();
+        c.members.forEach(m => b.delete(db.collection("wadbook_committee_members").doc(m.id)));
+        b.delete(db.collection("wadbook_committee").doc(c.id));
+        await b.commit();
+        view = "cities"; render();
+      } catch (e) { dbErr(e); }
     },
-    addMember() { openSheet(memberForm(null)); },
+    async migrate() {
+      const L = legacy(); if (!L || !isSuper) return;
+      if (!confirm("આ ફોનની " + L.cities.length + " સમિતિ ઓનલાઈન મૂકવી છે?")) return;
+      try {
+        const b = db.batch(); let n = 0;
+        L.cities.forEach(c => {
+          const cid = cityId(c.name);
+          b.set(db.collection("wadbook_committee").doc(cid), { name: c.name, createdAt: Date.now() }, { merge: true });
+          (c.members || []).forEach(m => {
+            const o = Object.assign({}, m); delete o.id;
+            o.cityId = cid; o.cityName = c.name; o.ts = o.ts || (Date.now() + n++);
+            b.set(db.collection("wadbook_committee_members").doc(m.id || uid()), o);
+          });
+        });
+        await b.commit();
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        alert("✓ ઓનલાઈન મૂકાઈ ગઈ.");
+        render();
+      } catch (e) { dbErr(e); }
+    },
+    addMember() { const c = getCity(curCity); if (!canEditCity(c)) return denied(); openSheet(memberForm(null)); },
     editMember(id) {
       const c = getCity(curCity); const m = c && c.members.find(x => x.id === id);
-      if (m) openSheet(memberForm(m));
+      if (m && canEditCity(c)) openSheet(memberForm(m)); else if (m) denied();
     },
     delMember(id) {
       const c = getCity(curCity); if (!c) return;
+      if (!canEditCity(c)) return denied();
       const m = c.members.find(x => x.id === id); if (!m) return;
       if (!confirm('"' + m.name + '" ને કાઢી નાખવા છે?')) return;
-      c.members = c.members.filter(x => x.id !== id);
-      save(); render();
+      db.collection("wadbook_committee_members").doc(id).delete().catch(dbErr);
     },
     pickPhoto(inp) {
       const f = inp.files && inp.files[0]; if (!f) return;
@@ -342,12 +420,15 @@
     },
     saveMember(id) {
       const c = getCity(curCity); if (!c) return;
+      if (!canEditCity(c)) return denied();
+      if (!db || !user) return needLogin();
       const name = ($("#fName").value || "").trim();
       if (!name) { alert("નામ લખો."); return; }
       const from = yr($("#fFrom").value), to = yr($("#fTo").value);
       if (($("#fFrom").value || "").trim() && !from) { alert("મુદત માં 4 આંકડાનું વર્ષ લખો (દા.ત. ૨૦૨૬)."); return; }
       if (($("#fTo").value || "").trim() && !to) { alert("મુદત માં 4 આંકડાનું વર્ષ લખો (દા.ત. ૨૦૨૯)."); return; }
       if (from && to && Number(to) < Number(from)) { alert("'સુધી' નું વર્ષ 'થી' કરતા મોટું હોવું જોઈએ."); return; }
+      const old = id ? c.members.find(x => x.id === id) : null;
       const rec = {
         from, to,
         pid: formPid || "",
@@ -356,12 +437,13 @@
         mobile: ($("#fMobile").value || "").trim(),
         village: ($("#fVillage").value || "").trim(),
         note: ($("#fNote").value || "").trim(),
-        photo: formPhoto || ""
+        photo: formPhoto || "",
+        cityId: c.id, cityName: c.name,
+        ts: (old && old.ts) || Date.now()
       };
-      if (id) { Object.assign(c.members.find(x => x.id === id), rec); }
-      else { c.members.push(Object.assign({ id: uid() }, rec)); }
-      if (!save()) return;
-      closeSheet(); render();
+      db.collection("wadbook_committee_members").doc(id || uid()).set(rec)
+        .then(() => { closeSheet(); })
+        .catch(dbErr);
     },
     share() {
       const c = getCity(curCity); if (!c) return;
@@ -424,8 +506,9 @@
     else { window.location.href = "index.html"; }
   };
 
-  DB = load();
+  DB = loadCache();
   render();
+  startCloud();
 })();
 </script>
 <script src="gujarati-typing.js?v=16"></script>

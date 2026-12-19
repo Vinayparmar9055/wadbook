@@ -96,7 +96,8 @@
       vads.sort(function (a, b) { return String(a.name || a._id).localeCompare(String(b.name || b._id)); });
       var h = head("👑 મુખ્ય એડમિન") +
         '<div style="font-size:13px;color:#78716c;font-weight:700;margin:4px 0 8px">કુલ વડ: <b style="color:#5c190d">' + vads.length + '</b></div>' +
-        '<button id="saPlaces" style="' + BTN + ';width:100%;margin-bottom:6px">📍 ગામ / શાખ યાદી અને સુધારા</button>';
+        '<button id="saPlaces" style="' + BTN + ';width:100%;margin-bottom:6px">📍 ગામ / શાખ યાદી અને સુધારા</button>' +
+        '<button id="saPram" style="' + BTN + ';width:100%;margin-bottom:6px">🏛️ શહેર પ્રમુખ (સમિતિ / સૂચના)</button>';
       if (!vads.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હજુ કોઈ વડ નથી.</div>';
       vads.forEach(function (v) {
         h += '<div style="' + CARD + '"><div style="font-size:16px;font-weight:800">' + esc(v.name || v._id) + '</div>' +
@@ -111,6 +112,7 @@
         b.onclick = function () { showVad(b.getAttribute("data-v")); };
       });
       var pb = box.querySelector("#saPlaces"); if (pb) pb.onclick = showPlaces;
+      var pr = box.querySelector("#saPram"); if (pr) pr.onclick = showPramukh;
     }
 
     // ----- gaam / shakh ni sahiyari yadi -----
@@ -222,7 +224,8 @@
         var pp = m.personId != null ? byId[String(m.personId)] : null;
         h += '<div style="' + CARD + '"><b>' + esc(m.name || "-") + (m.ja ? " " + esc(m.ja) : "") + '</b>' +
           '<div style="font-size:12.5px;color:#78716c;font-weight:700;margin-top:3px">' +
-          (pp ? "✓ જોડાયેલ: " + esc(nm(pp)) : "⏳ પ્રોફાઇલ જોડાઈ નથી") + '</div></div>';
+          (pp ? "✓ જોડાયેલ: " + esc(nm(pp)) : "⏳ પ્રોફાઇલ જોડાઈ નથી") + '</div>' +
+          '<button data-pr="' + esc(m._uid) + '" data-nm="' + esc((pp ? nm(pp) : (m.name || "")) ) + '" style="' + BTN + ';margin-top:8px">🏛️ શહેર પ્રમુખ બનાવો</button></div>';
       });
       actions.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
       h += '<div style="font-weight:800;margin-top:14px">📋 કાર્યવાહી લોગ (' + actions.length + ')</div>';
@@ -275,8 +278,64 @@
       }
       drawList("");
       box.querySelector("#saQ").oninput = function () { drawList(this.value); };
+      box.querySelectorAll("button[data-pr]").forEach(function (b) {
+        b.onclick = function () { pramukhForm(b.getAttribute("data-pr"), b.getAttribute("data-nm"), code, function () { showVad(code); }); };
+      });
     }
 
+
+    // ----- shehar pramukh (roles) -----
+    function cityDocId(n) { return "c_" + String(n || "").trim().replace(/[\s\/\\.#$\[\]]+/g, "_"); }
+    async function showPramukh() {
+      loading();
+      var rows = [];
+      try {
+        var sn = await db.collection("roles").get();
+        sn.forEach(function (d) { var o = d.data(); o._uid = d.id; rows.push(o); });
+      } catch (e) { fail(e, showVads); return; }
+      rows = rows.filter(function (r) { return r.role === "cityPramukh"; });
+      rows.sort(function (a, b) { return String(a.city).localeCompare(String(b.city)); });
+      var h = head("🏛️ શહેર પ્રમુખ", showVads) +
+        '<div style="font-size:12.5px;color:#57534e;font-weight:700;margin:6px 0">પ્રમુખ બનાવવા: વડ ખોલો → લોગિન સભ્યમાં "🏛️ શહેર પ્રમુખ બનાવો" દબાવો. પ્રમુખ પોતાના શહેરની સમિતિ અને સૂચના જ ફેરવી શકે.</div>';
+      if (!rows.length) h += '<div style="color:#78716c;font-weight:700;padding:8px 0">હજુ કોઈ શહેર પ્રમુખ નથી.</div>';
+      rows.forEach(function (r) {
+        h += '<div style="' + CARD + '"><b>' + esc(r.name || "-") + '</b>' +
+          '<div style="font-size:12.5px;color:#57534e;font-weight:700;margin:3px 0">શહેર: <b>' + esc(r.city) + '</b>' + (r.vad ? " • વડ: " + esc(r.vad) : "") + '</div>' +
+          '<button data-rm="' + esc(r._uid) + '" style="' + BTNR + '">કાઢો</button></div>';
+      });
+      box.innerHTML = h;
+      wire(showVads);
+      box.querySelectorAll("button[data-rm]").forEach(function (b) {
+        b.onclick = async function () {
+          if (!confirm("આ શહેર પ્રમુખને કાઢવા છે? (સમિતિની યાદી રહેશે)")) return;
+          try { await db.collection("roles").doc(b.getAttribute("data-rm")).delete(); showPramukh(); }
+          catch (e) { alert("થયું નહીં: " + ((e && e.code) || e)); }
+        };
+      });
+    }
+    function pramukhForm(uid, name, vadCode, back) {
+      var h = head("🏛️ શહેર પ્રમુખ બનાવો", back) +
+        '<div style="font-weight:800;margin:8px 0">' + esc(name || "-") + '</div>' +
+        '<label style="font-weight:800;font-size:13px">કયા શહેરના પ્રમુખ? (સમિતિ મુજબ નામ, દા.ત. ભાવનગર)</label>' +
+        '<input id="saCity" placeholder="શહેર" style="width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px;border:1.5px solid #e7d8be;border-radius:10px;font:inherit;font-size:14px">' +
+        '<button id="saPramSave" style="' + BTN + ';width:100%">✔ પ્રમુખ બનાવો</button>' +
+        '<div style="font-size:12px;color:#a16207;font-weight:700;margin-top:10px">ℹ️ આ સભ્યે Wadbook માં Google લૉગિન કરેલું હોવું જોઈએ. તે સમિતિ અને સૂચના પોતાના શહેરની જ ફેરવી શકશે. શહેરની સમિતિ આપમેળે બની જશે.</div>';
+      box.innerHTML = h;
+      wire(back);
+      box.querySelector("#saPramSave").onclick = async function () {
+        var city = (box.querySelector("#saCity").value || "").trim();
+        if (city.length < 2) { alert("શહેરનું નામ લખો."); return; }
+        if (!confirm(name + " ને \"" + city + "\" શહેરના પ્રમુખ બનાવવા છે?")) return;
+        try {
+          var b = db.batch();
+          b.set(db.collection("roles").doc(uid), { role: "cityPramukh", city: city, name: name || "", vad: vadCode || "", by: user.uid, createdAt: new Date().toISOString() });
+          b.set(db.collection("wadbook_committee").doc(cityDocId(city)), { name: city, createdAt: Date.now() }, { merge: true });
+          await b.commit();
+          alert("✓ " + city + " ના પ્રમુખ બની ગયા.");
+          showPramukh();
+        } catch (e) { alert("થયું નહીં: " + ((e && e.code) || e)); }
+      };
+    }
 
     // ----- vinanti banavvi (edit / delete) -----
     var INP = "width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px;border:1.5px solid #e7d8be;border-radius:10px;font:inherit;font-size:14px";

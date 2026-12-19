@@ -301,6 +301,7 @@
   <!-- Search & Category Filter -->
   <div class="filter-wrap">
     <input type="text" id="searchInput" class="search-box" placeholder="સૂચના, સ્થળ કે વિષય શોધો..." oninput="renderNotices()">
+    <select id="cityFilter" class="search-box" style="margin-top:8px" onchange="setCity(this.value)"><option value="all">📍 બધા શહેર / સમાજ</option></select>
     <div class="cat-chips">
       <button class="chip active" onclick="setCategory('all', this)">બધા</button>
       <button class="chip" onclick="setCategory('કાર્યક્રમ', this)">🎉 કાર્યક્રમ</button>
@@ -323,6 +324,10 @@
     <div class="modal-box">
       <h2>નવી સમાજ સૂચના ઉમેરો</h2>
       <form id="noticeForm" onsubmit="submitNotice(event)">
+        <div class="form-group">
+          <label>શહેર / કોના માટે *</label>
+          <select id="nCity" required></select>
+        </div>
         <div class="form-group">
           <label>કેટેગરી *</label>
           <select id="nCategory" required>
@@ -370,9 +375,10 @@
   </div>
 
   <!-- Firebase Scripts -->
-  <script src="firebase-config.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
 
   <script>
     let db = null;
@@ -391,19 +397,59 @@
 
     let notices = JSON.parse(localStorage.getItem('wadbook_notices')) || [];
     let currentCategory = 'all';
+    let currentCity = 'all';
     let isAdmin = false;
+    let isSuper = false, myRole = null, currentUser = null, unsub = null, committeeCities = [];
+    const ADMIN_HASHES = ['4638ffa9cd77b5b6be664eaba875a3d012964f5903c77362aa8bf6dfaf9c9189'];
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const myCity = () => (myRole && myRole.role === 'cityPramukh') ? myRole.city : '';
+    const canPost = () => isSuper || !!myCity();
+    const canManage = n => isSuper || (!!myCity() && n.city === myCity());
 
-    if (db) {
-      db.collection('wadbook_notices').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+    function listenNotices() {
+      if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
+      unsub = db.collection('wadbook_notices').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
         const list = [];
-        snapshot.forEach(doc => {
-          list.push({ id: doc.id, ...doc.data() });
-        });
+        snapshot.forEach(doc => { list.push({ id: doc.id, ...doc.data() }); });
         notices = list;
-        localStorage.setItem('wadbook_notices', JSON.stringify(notices));
+        try { localStorage.setItem('wadbook_notices', JSON.stringify(notices)); } catch (e) {}
         renderNotices();
       }, err => {
         console.warn('Firestore error:', err);
+        renderNotices();
+      });
+    }
+
+    function refreshAdminUi() {
+      const btn = document.getElementById('adminToggleBtn');
+      const fab = document.getElementById('fabAdd');
+      btn.style.display = (!db || canPost()) ? '' : 'none';
+      if (db && !canPost()) { isAdmin = false; }
+      btn.textContent = isAdmin ? 'Admin: ON' : 'Admin: OFF';
+      btn.classList.toggle('active', isAdmin);
+      fab.classList.toggle('show', isAdmin);
+    }
+
+    if (db) {
+      firebase.auth().onAuthStateChanged(async u => {
+        currentUser = u || null; isSuper = false; myRole = null; committeeCities = [];
+        if (u) {
+          try {
+            if (u.email && window.crypto && crypto.subtle) {
+              const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.email.trim().toLowerCase()));
+              const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+              isSuper = ADMIN_HASHES.includes(hex);
+            }
+          } catch (e) {}
+          try { const r = await db.collection('roles').doc(u.uid).get(); if (r.exists) myRole = r.data(); } catch (e) {}
+          if (isSuper) {
+            try { const cs = await db.collection('wadbook_committee').get(); cs.forEach(d => { const nm = (d.data() || {}).name; if (nm) committeeCities.push(nm); }); committeeCities.sort(); } catch (e) {}
+          }
+          listenNotices();
+        } else {
+          if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
+        }
+        refreshAdminUi();
         renderNotices();
       });
     } else {
@@ -411,14 +457,13 @@
     }
 
     function toggleAdminMode() {
+      if (db && !canPost()) { alert('ફક્ત મુખ્ય એડમિન અથવા શહેર પ્રમુખ જ સૂચના મૂકી શકે.'); return; }
       isAdmin = !isAdmin;
-      const btn = document.getElementById('adminToggleBtn');
-      const fab = document.getElementById('fabAdd');
-      btn.textContent = isAdmin ? 'Admin: ON' : 'Admin: OFF';
-      btn.classList.toggle('active', isAdmin);
-      fab.classList.toggle('show', isAdmin);
+      refreshAdminUi();
       renderNotices();
     }
+
+    function setCity(v) { currentCity = v; renderNotices(); }
 
     function setCategory(cat, el) {
       currentCategory = cat;
@@ -450,8 +495,18 @@
         return (b.createdAt || 0) - (a.createdAt || 0);
       });
 
+      const cf = document.getElementById('cityFilter');
+      if (cf) {
+        const cities = Array.from(new Set(notices.map(n => n.city).filter(Boolean))).sort();
+        cf.innerHTML = '<option value="all">📍 બધા શહેર / સમાજ</option><option value="__samaj">🌐 સમસ્ત સમાજ</option>' +
+          cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        cf.value = currentCity;
+        if (cf.value !== currentCity) { currentCity = 'all'; cf.value = 'all'; }
+      }
       const filtered = sorted.filter(n => {
         if (currentCategory !== 'all' && n.category !== currentCategory) return false;
+        if (currentCity === '__samaj') { if (n.city) return false; }
+        else if (currentCity !== 'all' && n.city !== currentCity) return false;
         if (q) {
           const text = `${n.title} ${n.desc} ${n.location || ''} ${n.postedBy || ''}`.toLowerCase();
           if (!text.includes(q)) return false;
@@ -460,6 +515,7 @@
       });
 
       if (filtered.length === 0) {
+        if (db && !currentUser) { listEl.innerHTML = '<div class="empty-msg">🔴 લૉગિન નથી: Wadbook એપમાં Google લૉગિન કરી આ પેજ ફરી ખોલો.</div>'; return; }
         listEl.innerHTML = `<div class="empty-msg">હાલ કોઈ સૂચના ઉપલબ્ધ નથી.${isAdmin ? '<br>નીચે <b>"+ નવી સૂચના મૂકો"</b> પર ક્લિક કરીને ઉમેરો.' : ''}</div>`;
         return;
       }
@@ -468,22 +524,23 @@
         <div class="notice-card ${n.pinned ? 'pinned' : ''}">
           <div class="card-meta">
             <div style="display:flex;gap:6px;align-items:center;">
-              <span class="cat-badge ${getCatClass(n.category)}">${n.category}</span>
+              <span class="cat-badge ${getCatClass(n.category)}">${esc(n.category)}</span>
+              ${n.city ? `<span class="cat-badge cat-general">📍 ${esc(n.city)}</span>` : ''}
               ${n.pinned ? '<span class="pin-badge">📌 ખાસ</span>' : ''}
             </div>
             <span class="post-date">${formatTime(n.createdAt)}</span>
           </div>
 
-          <div class="notice-title">${n.title}</div>
-          ${n.eventDate ? `<div class="info-row">🗓️ ${n.eventDate}</div>` : ''}
-          ${n.location ? `<div class="info-row">📍 ${n.location}</div>` : ''}
-          <div class="notice-desc">${n.desc}</div>
+          <div class="notice-title">${esc(n.title)}</div>
+          ${n.eventDate ? `<div class="info-row">🗓️ ${esc(n.eventDate)}</div>` : ''}
+          ${n.location ? `<div class="info-row">📍 ${esc(n.location)}</div>` : ''}
+          <div class="notice-desc">${esc(n.desc)}</div>
           ${n.photo ? `<img class="notice-img" src="${n.photo}" alt="Notice Image" onclick="viewImage('${n.id}')">` : ''}
-          ${n.postedBy ? `<div class="posted-by">— ${n.postedBy}</div>` : ''}
+          ${n.postedBy ? `<div class="posted-by">— ${esc(n.postedBy)}</div>` : ''}
 
           <div class="card-actions">
             <button class="btn btn-wa" onclick="shareWhatsApp('${n.id}')">📲 WhatsApp પર શેર કરો</button>
-            ${isAdmin ? `
+            ${(isAdmin && canManage(n)) ? `
               <button class="btn btn-pin" onclick="togglePin('${n.id}', ${!n.pinned})">${n.pinned ? 'Unpin' : '📌 Pin'}</button>
               <button class="btn btn-del" onclick="deleteNotice('${n.id}')">🗑️</button>
             ` : ''}
@@ -512,7 +569,19 @@
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
-    function openModal() { document.getElementById('addModal').classList.add('open'); }
+    function openModal() {
+      const sel = document.getElementById('nCity');
+      if (db && !isSuper && myCity()) {
+        sel.innerHTML = `<option value="${esc(myCity())}">${esc(myCity())}</option>`;
+        sel.disabled = false;
+        const pb = document.getElementById('nPostedBy');
+        if (!pb.value.trim()) pb.value = 'શહેર પ્રમુખ, ' + myCity();
+      } else {
+        const extra = committeeCities.filter(c => c);
+        sel.innerHTML = '<option value="">🌐 સમસ્ત સમાજ (બધા માટે)</option>' + extra.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      }
+      document.getElementById('addModal').classList.add('open');
+    }
     function closeModal() {
       document.getElementById('addModal').classList.remove('open');
       document.getElementById('noticeForm').reset();
@@ -543,6 +612,7 @@
       btn.disabled = true;
       btn.textContent = 'પોસ્ટ થાય છે...';
 
+      if (db && !currentUser) { alert('લૉગિન નથી. Wadbook એપમાં Google લૉગિન કરો.'); btn.disabled = false; btn.textContent = 'પોસ્ટ કરો'; return; }
       const file = document.getElementById('nPhoto').files[0];
 
       const saveData = async (photoBase64) => {
@@ -553,6 +623,8 @@
           location: document.getElementById('nLocation').value.trim(),
           desc: document.getElementById('nDesc').value.trim(),
           postedBy: document.getElementById('nPostedBy').value.trim(),
+          city: (db && !isSuper) ? myCity() : document.getElementById('nCity').value,
+          uid: currentUser ? currentUser.uid : '',
           photo: photoBase64,
           pinned: false,
           createdAt: Date.now()
@@ -571,7 +643,7 @@
           alert('સૂચના સફળતાપૂર્વક પોસ્ટ થઈ ગઈ!');
         } catch (err) {
           console.error(err);
-          alert('પોસ્ટ કરવામાં મુશ્કેલી આવી. ફરી પ્રયાસ કરો.');
+          alert('પોસ્ટ કરવામાં મુશ્કેલી આવી (' + ((err && err.code) || err) + '). ફરી પ્રયાસ કરો.');
         } finally {
           btn.disabled = false;
           btn.textContent = 'પોસ્ટ કરો';
