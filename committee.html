@@ -165,7 +165,8 @@
   async function startCloud() {
     try {
       if (typeof firebase !== "undefined") {
-        if (!firebase.apps.length && typeof firebaseConfig !== "undefined") firebase.initializeApp(firebaseConfig);
+        const cfg = window.WADBOOK_FIREBASE || (typeof firebaseConfig !== "undefined" ? firebaseConfig : null);
+        if (!firebase.apps.length && cfg) firebase.initializeApp(cfg);
         if (firebase.apps.length) db = firebase.firestore();
       }
     } catch (e) { cloudErr = String(e && e.message || e); }

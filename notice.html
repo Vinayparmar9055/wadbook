@@ -326,7 +326,8 @@
       <form id="noticeForm" onsubmit="submitNotice(event)">
         <div class="form-group">
           <label>શહેર / કોના માટે *</label>
-          <select id="nCity" required></select>
+          <select id="nCity" required onchange="document.getElementById('nCityOther').style.display = this.value === '__other' ? '' : 'none'"></select>
+          <input type="text" id="nCityOther" style="display:none;margin-top:6px" placeholder="શહેરનું નામ લખો (દા.ત. ભાવનગર)">
         </div>
         <div class="form-group">
           <label>કેટેગરી *</label>
@@ -384,8 +385,9 @@
     let db = null;
     try {
       if (typeof firebase !== 'undefined') {
-        if (!firebase.apps.length && typeof firebaseConfig !== 'undefined') {
-          firebase.initializeApp(firebaseConfig);
+        const cfg = window.WADBOOK_FIREBASE || (typeof firebaseConfig !== 'undefined' ? firebaseConfig : null);
+        if (!firebase.apps.length && cfg) {
+          firebase.initializeApp(cfg);
         }
         if (firebase.apps.length) {
           db = firebase.firestore();
@@ -578,7 +580,8 @@
         if (!pb.value.trim()) pb.value = 'શહેર પ્રમુખ, ' + myCity();
       } else {
         const extra = committeeCities.filter(c => c);
-        sel.innerHTML = '<option value="">🌐 સમસ્ત સમાજ (બધા માટે)</option>' + extra.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        sel.innerHTML = '<option value="">🌐 સમસ્ત સમાજ (બધા માટે)</option>' + extra.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="__other">✏️ બીજું શહેર લખો...</option>';
+        document.getElementById('nCityOther').style.display = 'none';
       }
       document.getElementById('addModal').classList.add('open');
     }
@@ -623,7 +626,7 @@
           location: document.getElementById('nLocation').value.trim(),
           desc: document.getElementById('nDesc').value.trim(),
           postedBy: document.getElementById('nPostedBy').value.trim(),
-          city: (db && !isSuper) ? myCity() : document.getElementById('nCity').value,
+          city: (db && !isSuper) ? myCity() : (document.getElementById('nCity').value === '__other' ? document.getElementById('nCityOther').value.trim() : document.getElementById('nCity').value),
           uid: currentUser ? currentUser.uid : '',
           photo: photoBase64,
           pinned: false,

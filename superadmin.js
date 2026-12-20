@@ -219,7 +219,17 @@
         '<div style="font-size:13px;font-weight:800;margin:6px 0">' +
         'પ્રોફાઇલ: ' + people.length + ' • સ્વર્ગવાસ: ' + dead + ' • લોગિન સભ્યો: ' + members.length + ' • એડમિન: ' + admins + '</div>' +
         '<div style="font-weight:800;margin-top:10px">લોગિન સભ્યો (' + members.length + ')</div>';
-      if (!members.length) h += '<div style="color:#78716c;font-weight:700;padding:6px 0">હજુ કોઈ નથી.</div>';
+      // વડ એડમિન (બનાવનાર) members યાદીમાં હોતા નથી, એટલે અલગથી બતાવો
+      var memUids = {}; members.forEach(function (m) { memUids[m._uid] = 1; });
+      var adminList = [];
+      if (vad.adminUid && !memUids[vad.adminUid]) adminList.push({ uid: vad.adminUid, name: vad.adminName || "વડ એડમિન" });
+      (Array.isArray(vad.adminUids) ? vad.adminUids : []).forEach(function (u) { if (u && !memUids[u] && u !== vad.adminUid) adminList.push({ uid: u, name: "વડ એડમિન" }); });
+      adminList.forEach(function (a) {
+        h += '<div style="' + CARD + '"><b>' + esc(a.name) + '</b>' +
+          '<div style="font-size:12.5px;color:#78716c;font-weight:700;margin-top:3px">👑 વડ એડમિન</div>' +
+          '<button data-pr="' + esc(a.uid) + '" data-nm="' + esc(a.name) + '" style="' + BTN + ';margin-top:8px">🏛️ શહેર પ્રમુખ બનાવો</button></div>';
+      });
+      if (!members.length && !adminList.length) h += '<div style="color:#78716c;font-weight:700;padding:6px 0">હજુ કોઈ નથી.</div>';
       members.forEach(function (m) {
         var pp = m.personId != null ? byId[String(m.personId)] : null;
         h += '<div style="' + CARD + '"><b>' + esc(m.name || "-") + (m.ja ? " " + esc(m.ja) : "") + '</b>' +
