@@ -132,7 +132,8 @@ function toggleVcRows(){
 // વડ-સભ્ય મોડમાં કોણ શું એડિટ કરી શકે:
 //  - વડ એડમિન (સહ-એડમિન): વડના બધા
 //  - સામાન્ય સભ્ય: પોતે + પોતાના માતા-પિતા + માતા-પિતાની નીચેના બધા (ભાઈ-બહેન, તેમના પરિવાર, પત્ની, સંતાનો)
-function wbIsVadAdmin(){try{return localStorage.getItem("wadbook-vad-admin")==="1";}catch(e){return false;}}
+function wbIsSuperAdmin(){try{var u=window.firebase&&firebase.auth&&firebase.auth().currentUser;return !!(u&&u.emailVerified&&["vinayparmar412@gmail.com"].indexOf(String(u.email||"").toLowerCase())>-1);}catch(e){return false;}}
+function wbIsVadAdmin(){if(wbIsSuperAdmin())return true;try{return localStorage.getItem("wadbook-vad-admin")==="1";}catch(e){return false;}}
 function memberEditSet(){
   const S=new Set();
   if(!D.me)return S;
