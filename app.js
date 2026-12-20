@@ -503,7 +503,6 @@ function openProfileForm(title, v, isRoot, cb){
     <div id="prevAv">${avHtml({...v,img:tempImg,n:v.n||"વ"})}</div>
     <div class="photo-btns">
       <label class="file-lbl p-pill">📷 પ્રોફાઇલ ફોટો<input type="file" accept="image/*" onchange="handleFileSelect(this,'circle','formAv',0)"></label>
-      <label class="file-lbl p-pill">🏞️ કવર / વડ ફોટો<input type="file" accept="image/*" onchange="handleFileSelect(this,'banner','formCov',0)"></label>
       ${tempImg?`<button type="button" class="del-p" onclick="tempImg=null;$('#prevAv').innerHTML=avHtml({n:$('#f_n').value||'વ',s:$('#f_s').value})">✕ ફોટો કાઢો</button>`:""}
     </div>
   </div>
@@ -967,8 +966,6 @@ function showFamily(id,skipPush=false){
     <p>${esc(pre(mainPerson)+full(mainPerson))} નો ઘર-પરિવાર</p>
   </div>
 
-  ${famPhotoHtml}
-
   <div class="par-tree">
     <div class="par-badge">🏡 ઘર-પરિવાર • ${gu(totalCount)} સભ્યો</div>
     <div class="par-couple">
@@ -1409,8 +1406,8 @@ function show(id,skipPush=false){
  // Big Avatar & Cover Banner
  const bigRingStyle=p.img?"background:#fff":((p.s=="d")?"background:#b91c1c;border-color:#ef4444;color:#fff":(p.s=="u"?"background:#15803d;border-color:#22c55e;color:#fff":""));
  const bigAvInner=p.img?`<img src="${p.img}" alt="">`:esc(p.n[0]);
- const coverUrl=p.cover || (isSelf?D.wadCover:"");
- const coverStyle=coverUrl?`style="background-image:url('${coverUrl}')"`:``;
+ const coverUrl="wad-cover.jpg";
+ const coverStyle=`style="background-image:url('${coverUrl}');background-size:cover;background-position:center"`;
 
  const memorialNote=(p.s=="d")?`<p style="text-align:center;margin:2px 0 8px"><span style="display:inline-block;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:99px;padding:3px 12px;font-size:12px;font-weight:800">🕊️ સ્મૃતિ પ્રોફાઇલ • વંશાવળી જોડાણ માટે</span></p>`:"";
 
@@ -1439,7 +1436,6 @@ function show(id,skipPush=false){
    : `<div class="av-wrap"><i class="r big ${c}" style="${bigRingStyle}">${bigAvInner}</i></div>`;
 
  $("#pf").innerHTML=`<div class="cv" ${coverStyle}>
-   ${(editable&&!isSelf)?`<label class="file-lbl cv-btn">🏞️ ${coverUrl?"કવર બદલો":"વડ / કવર ફોટો"}<input type="file" accept="image/*" onchange="handleFileSelect(this,'banner','quickCov',${id})"></label>`:""}
  </div>
  <div class="pr">
  ${avBlock}
@@ -1720,7 +1716,6 @@ function showSettings(skipPush=false){
   <h3 class="fh">👤 પ્રોફાઇલ</h3>
   <div class="st-card">
     <label class="file-lbl st-row"><span>📷 પ્રોફાઇલ ફોટો બદલો</span><em>›</em><input type="file" accept="image/*" onchange="handleFileSelect(this,'circle','quickAv',${me.id})"></label>
-    <label class="file-lbl st-row"><span>🏞️ કવર / વડ ફોટો બદલો</span><em>›</em><input type="file" accept="image/*" onchange="handleFileSelect(this,'banner','quickCov',${me.id})"></label>
     <div class="st-row" onclick="addMember(${me.id},'son',true)"><span>➕ નામ ઉમેરો (પરિવારમાં)</span><em>›</em></div>
     <div class="st-row" onclick="edit(${me.id})"><span>✏️ વિગત ફેરવો</span><em>›</em></div>
   </div>
