@@ -938,7 +938,7 @@ function showFamily(id,skipPush=false){
        <b>${esc(pre(q)+full(q,p))}</b>
        <small>${rel}${husbNote(q,p)}${q.yr?" • જન્મ "+gu(q.yr):""}</small>
      </div>
-     ${delOk&&q.id!=D.me?`<button class="del-btn" onclick="delMember(${q.id},${id})" title="કાઢો">✕</button>`:""}
+     ${((delOk&&q.id!=D.me)||(editable&&unmarried&&q.id==p.id&&q.id!=D.me))?`<button class="del-btn" onclick="delMember(${q.id},${(q.id==p.id)?(p.f||p.m||D.me):id})" title="કાઢો">✕</button>`:""}
      <span onclick="show(${q.id})">જુઓ ›</span>
    </div>`;
 
