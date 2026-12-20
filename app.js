@@ -1278,9 +1278,33 @@ function shareBiodataCard(id){
 }
 
 // Samiti (committee.html) ma jodayela hodda no badge: ખાતરી થયા પછી 🥇, tya sudhi ⏳
+// ઓનલાઈન (Firebase) સમિતિની નકલ ફોનમાં રાખે છે, જેથી પ્રોફાઇલ પર બેજ દેખાય
+let _ccTried=false;
+function refreshCommitteeCache(){
+ if(_ccTried)return;
+ try{
+  if(typeof firebase==="undefined"||!firebase.apps||!firebase.apps.length)return;
+  const u=firebase.auth().currentUser; if(!u)return;
+  _ccTried=true;
+  const fdb=firebase.firestore();
+  Promise.all([fdb.collection("wadbook_committee").get(),fdb.collection("wadbook_committee_members").get()]).then(r=>{
+   const map={},cities=[];
+   r[0].forEach(d=>{const c={id:d.id,name:(d.data()||{}).name||d.id,members:[]};map[d.id]=c;cities.push(c);});
+   const ms=[];r[1].forEach(d=>ms.push(Object.assign({},d.data(),{id:d.id})));
+   ms.sort((x,y)=>(x.ts||0)-(y.ts||0)).forEach(m=>{if(map[m.cityId])map[m.cityId].members.push(m);});
+   cities.sort((x,y)=>String(x.name).localeCompare(String(y.name)));
+   const txt=JSON.stringify({cities});
+   if(txt!==localStorage.getItem("wadbook-committee-cache")){
+    localStorage.setItem("wadbook-committee-cache",txt);
+    try{ if(cur&&get(cur))show(cur,true); }catch(e){}
+   }
+  }).catch(()=>{_ccTried=false;});
+ }catch(e){}
+}
 function committeeBadges(pid){
  try{
-  const C=JSON.parse(localStorage.getItem("wadbook-committee-v1")||"null");
+  refreshCommitteeCache();
+  const C=JSON.parse(localStorage.getItem("wadbook-committee-cache")||localStorage.getItem("wadbook-committee-v1")||"null");
   if(!C||!Array.isArray(C.cities))return "";
   const out=[];
   C.cities.forEach(c=>(c.members||[]).forEach(m=>{
