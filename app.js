@@ -132,7 +132,17 @@ function toggleVcRows(){
 // વડ-સભ્ય મોડમાં કોણ શું એડિટ કરી શકે:
 //  - વડ એડમિન (સહ-એડમિન): વડના બધા
 //  - સામાન્ય સભ્ય: પોતે + પોતાના માતા-પિતા + માતા-પિતાની નીચેના બધા (ભાઈ-બહેન, તેમના પરિવાર, પત્ની, સંતાનો)
-function wbIsSuperAdmin(){try{var u=window.firebase&&firebase.auth&&firebase.auth().currentUser;return !!(u&&u.emailVerified&&["vinayparmar412@gmail.com"].indexOf(String(u.email||"").toLowerCase())>-1);}catch(e){return false;}}
+function wbIsSuperAdmin(){
+  try{
+    var u=window.firebase&&firebase.auth&&firebase.auth().currentUser;
+    if(u){
+      var ok=!!(u.email&&["vinayparmar412@gmail.com"].indexOf(String(u.email).toLowerCase())>-1);
+      try{localStorage.setItem("wadbook-is-super",ok?"1":"0");}catch(e){}
+      return ok;
+    }
+    return localStorage.getItem("wadbook-is-super")==="1";
+  }catch(e){return false;}
+}
 function wbIsVadAdmin(){if(wbIsSuperAdmin())return true;try{return localStorage.getItem("wadbook-vad-admin")==="1";}catch(e){return false;}}
 function memberEditSet(){
   const S=new Set();
@@ -158,6 +168,7 @@ function memberEditSet(){
 }
 function canManage(p){
   if(!p || !D.me)return false;
+  if(wbIsSuperAdmin())return true;
   if(window.wbMemberMode){
     if(p.id==D.me)return true;
     if(wbIsVadAdmin())return true;
