@@ -287,12 +287,13 @@
   // aa user bija (sah) admin chhe? (vads/{code}.adminUids ma uid hoy)
   async function loadCoVad() {
     coVad = null;
+    lset("wadbook-vad-admin", "0");
     if (!user || !myReq || myReq.status !== "approved") return;
     try {
       var d = await db.collection("vads").doc(myReq.code).get();
       if (!d.exists) return;
       var o = d.data();
-      if (Array.isArray(o.adminUids) && o.adminUids.indexOf(user.uid) > -1) coVad = { code: myReq.code, name: o.name || "", jati: o.jati || "" };
+      if (Array.isArray(o.adminUids) && o.adminUids.indexOf(user.uid) > -1) { coVad = { code: myReq.code, name: o.name || "", jati: o.jati || "" }; lset("wadbook-vad-admin", "1"); }
     } catch (e) { coVad = null; }
   }
 
@@ -308,7 +309,7 @@
     vadLoaded = true;
     var cd = myVad ? myVad.code : ((myReq && myReq.status === "approved") ? myReq.code : "");
     lset("wadbook-vad-code", cd);
-    if (myVad) { try { await applyAdminActions(); } catch (e) {} publishVad(); }
+    if (myVad) { try { await applyAdminActions(); } catch (e) {} pullVad().then(publishVad); }
     if (pendingCount > 0) toast("🔔 " + pendingCount + " નવી વિનંતી છે. મેનૂ માં એડમિન પેનલ જુઓ");
     refreshSettings();
   }
@@ -542,6 +543,42 @@
   var _origAuto = window.cloudAutoSave;
   window.cloudAutoSave = function () { if (_origAuto) _origAuto(); schedulePublish(); };
 
+  // ---- owner: bija (sah-admin / sabhyo) e kareli fer-far pachha lavo ----
+  async function pullVad() {
+    if (!user || !myVad || window.wbMemberMode || !D.ps || !D.ps.length) return;
+    try {
+      var res = await db.collection("vads").doc(myVad.code).collection("people").get();
+      var old = {}; try { old = JSON.parse(lget(VH) || "{}"); } catch (e) { old = {}; }
+      var local = {}; D.ps.forEach(function (p) { local[String(p.id)] = p; });
+      var changed = false;
+      res.forEach(function (d) {
+        var o = d.data(), id = String(o.id);
+        var ch = hash(JSON.stringify(o));
+        var mine = local[id];
+        if (!mine) {
+          if (old[id] !== undefined) return; // me j kadhelu
+          D.ps.push(o); changed = true; return;
+        }
+        var mineChanged = old[id] !== hash(JSON.stringify(mine));
+        var cloudChanged = old[id] !== ch && hash(JSON.stringify(mine)) !== ch;
+        if (cloudChanged && !mineChanged) {
+          var i = D.ps.indexOf(mine); D.ps[i] = o; changed = true;
+        }
+      });
+      if (changed) {
+        D.ps.sort(function (x, y) { return x.id - y.id; });
+        var snap = snapshot();
+        var nh = {}; try { nh = JSON.parse(lget(VH) || "{}"); } catch (e) {}
+        Object.keys(snap.cur).forEach(function (id) { if (id !== "__meta" && nh[id] === undefined) nh[id] = snap.cur[id]; });
+        res.forEach(function (d) { var id = String(d.data().id); nh[id] = snap.cur[id]; });
+        lset(VH, JSON.stringify(nh));
+        try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {}
+        toast("\uD83C\uDF33 \u0AAC\u0AC0\u0A9C\u0ABE\u0A8F \u0A95\u0AB0\u0AC7\u0AB2\u0ABE \u0AAB\u0AC7\u0AB0\u0AAB\u0ABE\u0AB0 \u0A86\u0AB5\u0ACD\u0AAF\u0ABE");
+        try { if (typeof show === "function" && typeof cur !== "undefined" && cur) show(cur, true); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
   // ---- member: admin no vad data lavo ----
   async function loadMemberData() {
     if (lget("wadbook-vad-optout") === "1") return;
@@ -561,6 +598,8 @@
     var sig = hash(JSON.stringify(nd));
     var changed = lget("wadbook-vad-sig") !== sig || lget("wadbook-vad-mode") !== code || !window.wbMemberMode;
     if (changed) {
+      var ph = {}; nd.ps.forEach(function (p) { ph[String(p.id)] = hash(JSON.stringify(clean(p))); });
+      lset("wadbook-vad-ph", JSON.stringify(ph));
       lset("wadbook-vad-data", JSON.stringify(nd));
       lset("wadbook-vad-sig", sig);
       lset("wadbook-vad-mode", code);
@@ -582,17 +621,35 @@
   async function pushMine() {
     var code = lget("wadbook-vad-mode");
     if (!user || !code) return;
-    var p = D.ps.filter(function (x) { return x.id == D.me; })[0];
-    if (!p) return;
+    var col = db.collection("vads").doc(code).collection("people");
+    var old = {}; try { old = JSON.parse(lget("wadbook-vad-ph") || "{}"); } catch (e) { old = {}; }
+    var cur = {}, ops = [];
+    D.ps.forEach(function (p) {
+      var id = String(p.id), j = JSON.stringify(clean(p));
+      cur[id] = hash(j);
+      if (old[id] !== cur[id]) ops.push(["set", id, JSON.parse(j)]);
+    });
+    if (lget("wadbook-vad-admin") === "1") {
+      Object.keys(old).forEach(function (id) { if (cur[id] === undefined) ops.push(["del", id]); });
+    }
+    if (!ops.length) return;
     try {
-      await db.collection("vads").doc(code).collection("people").doc(String(p.id)).set(clean(p));
-      toast("✓ તમારી પ્રોફાઇલ વડમાં સેવ થઈ");
-    } catch (e) { toast("સેવ થઈ શક્યું નહીં: " + ((e && e.code) || e)); }
+      for (var k = 0; k < ops.length; k += 20) {
+        var b = db.batch();
+        ops.slice(k, k + 20).forEach(function (o) {
+          if (o[0] === "set") b.set(col.doc(o[1]), o[2]); else b.delete(col.doc(o[1]));
+        });
+        await b.commit();
+      }
+      var nph = {}; Object.keys(cur).forEach(function (id) { nph[id] = cur[id]; });
+      lset("wadbook-vad-ph", JSON.stringify(nph));
+      toast("\u2713 \u0AAB\u0AC7\u0AB0\u0AAB\u0ABE\u0AB0 \u0AB5\u0AA1\u0AAE\u0ABE\u0A82 \u0AB8\u0AC7\u0AB5 \u0AA5\u0AAF\u0ABE");
+    } catch (e) { toast("\u0AB8\u0AC7\u0AB5 \u0AA5\u0A88 \u0AB6\u0A95\u0ACD\u0AAF\u0AC1\u0A82 \u0AA8\u0AA5\u0AC0\u0A82: " + ((e && e.code) || e)); }
   }
 
   window.vadLeaveMode = function () {
     if (!confirm("વડ-મોડ માંથી બહાર નીકળવું છે?\n\nતમારો પોતાનો ડેટા પાછો દેખાશે. વડ જોવા ફરી ચાલુ કરી શકો છો.")) return;
-    ["wadbook-vad-data", "wadbook-vad-mode", "wadbook-vad-sig"].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    ["wadbook-vad-data", "wadbook-vad-mode", "wadbook-vad-sig", "wadbook-vad-ph"].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
     lset("wadbook-vad-optout", "1");
     location.reload();
   };

@@ -13,7 +13,7 @@ try{
 
 const save=()=>{if(window.wbMemberMode){try{window.wbMemberSave&&window.wbMemberSave()}catch(e){}return;}try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert("ફોન સ્ટોરેજ ભરાઈ ગયું છે, થોડા નાના ફોટા રાખો.")}try{window.cloudAutoSave&&window.cloudAutoSave()}catch(e){}};
 const ST={d:["red","સ્વર્ગવાસ"],m:["blue","પરિણીત"],u:["green","અપરિણીત"]};
-const get=id=>D.ps.find(p=>p.id==id),nid=()=>Math.max(0,...D.ps.map(p=>p.id))+1;
+const get=id=>D.ps.find(p=>p.id==id),nid=()=>window.wbMemberMode?Math.max(Math.floor(Date.now()/1000),...D.ps.map(p=>p.id))+1:Math.max(0,...D.ps.map(p=>p.id))+1;
 const kids=p=>D.ps.filter(c=>c.f==p.id&&c.g!="F").sort((a,b)=>((a.yr||9999)-(b.yr||9999))||(Number(a.id)-Number(b.id)));
 const RELS={dad:"પિતા",mom:"માતા",bro:"ભાઈ",sis:"બહેન",husb:"પતિ",wife:"પત્ની",son:"દીકરો",dau:"દીકરી"};
 const BLOOD=["A+","A-","B+","B-","O+","O-","AB+","AB-"];
@@ -129,9 +129,39 @@ function toggleVcRows(){
   if(jl)jl.textContent=two?"જાતિ / શાખ (લગ્ન પહેલાં - પિયરની)":"જાતિ / શાખ (નામ સાથે દેખાશે)";
 }
 
+// વડ-સભ્ય મોડમાં કોણ શું એડિટ કરી શકે:
+//  - વડ એડમિન (સહ-એડમિન): વડના બધા
+//  - સામાન્ય સભ્ય: પોતે + પોતાના માતા-પિતા + માતા-પિતાની નીચેના બધા (ભાઈ-બહેન, તેમના પરિવાર, પત્ની, સંતાનો)
+function wbIsVadAdmin(){try{return localStorage.getItem("wadbook-vad-admin")==="1";}catch(e){return false;}}
+function memberEditSet(){
+  const S=new Set();
+  if(!D.me)return S;
+  const anchors=[get(D.me)];
+  const me=get(D.me);
+  if(me&&me.g=="F"&&me.sp&&get(me.sp))anchors.push(get(me.sp));
+  anchors.forEach(a=>{
+    if(!a)return;
+    let top=(a.f&&get(a.f))?get(a.f):a;
+    const q=[top];
+    while(q.length){
+      const x=q.pop();
+      if(S.has(x.id))continue;
+      S.add(x.id);
+      D.ps.forEach(c=>{
+        if(c.f==x.id||(c.m!=null&&c.m==x.id))q.push(c);
+        if(c.sp==x.id||(x.sp&&c.id==x.sp))S.add(c.id);
+      });
+    }
+  });
+  return S;
+}
 function canManage(p){
   if(!p || !D.me)return false;
-  if(window.wbMemberMode)return p.id==D.me;
+  if(window.wbMemberMode){
+    if(p.id==D.me)return true;
+    if(wbIsVadAdmin())return true;
+    return memberEditSet().has(p.id);
+  }
   if(p.id==D.me)return true;
   if(p.createdBy && p.createdBy!=D.me && !p.claimedBy)return false;
   if(p.claimedBy && p.claimedBy!=D.me)return false;
@@ -693,7 +723,7 @@ function togglePiyarBox(){
 }
 
 function addMember(pid,defaultRel="son",returnToFamily=false){
- if(window.wbMemberMode){toast("વડના સભ્ય તરીકે નવા નામ એડમિન ઉમેરશે");return;}
+ if(window.wbMemberMode&&!canManage(get(pid))){toast("તમે આ પ્રોફાઇલમાં નામ ઉમેરી શકો નહીં");return;}
  const p=get(pid);
  // parnelī stri (pati ni profile sathe joDayeli) potana piyar na sagā umere to pati na parivar ni mahiti na aave
  const isMarriedIn=!!(p.g=="F"&&p.sp&&get(p.sp));
@@ -794,7 +824,7 @@ function addMember(pid,defaultRel="son",returnToFamily=false){
 }
 
 function delMember(id,backId){
- if(window.wbMemberMode){toast("વડના સભ્ય તરીકે નામ કાઢી શકાતું નથી");return;}
+ if(window.wbMemberMode&&!wbIsVadAdmin()){toast("નામ ફક્ત વડ એડમિન કાઢી શકે");return;}
  if(id==D.me){alert("તમારી મુખ્ય પ્રોફાઇલ ડિલીટ ન થઈ શકે");return;}
  if(confirm("આ સભ્યનું નામ કાઢી નાખવું છે?")){
   D.ps=D.ps.filter(x=>x.id!=id);
