@@ -1349,7 +1349,7 @@ function committeeBadges(pid){
   C.cities.forEach(c=>(c.members||[]).forEach(m=>{
    if(String(m.pid||"")!==String(pid))return;
    const term=(m.from||m.to)?" • "+(m.from||"")+" – "+(m.to||""):"";
-   const ok=m.verified===true;
+   const ok=true;
    const post=String(m.post||"").replace("કારોબારી સભ્યશ્રી","કારોબારી સભ્ય");
    out.push(`<span style="display:inline-block;margin:3px 3px 0;padding:4px 12px;border-radius:14px;font-size:12.5px;font-weight:800;${ok?"background:linear-gradient(135deg,#fff3c4,#f6d365);color:#5c3a00;border:1.5px solid #d4a347":"background:#f3f0ea;color:#6b5a4a;border:1.5px dashed #b9a88f"}">${ok?"🥇":"⏳"} ${esc(post)} • ${esc(c.name)}${esc(term)}${ok?"":" (ખાતરી બાકી)"}</span>`);
   }));

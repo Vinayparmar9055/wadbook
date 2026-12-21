@@ -101,13 +101,11 @@
     <summary>ℹ️ સમિતિમાં જોડાવાના નિયમો (વાંચો)</summary>
     <div style="margin-top:6px">ગુર્જર સમાજમાં દરેક શહેર અને ગામમાં એક પ્રમુખ, ઉપપ્રમુખ, ખજાનચી, મંત્રી, કારોબારી વગેરે હોય છે.</div>
     <ul>
-      <li>જે પ્રમુખ હોય, તે જ <b>સૌથી પહેલા</b> પોતાનું નામ ઉમેરે.</li>
+      <li><b>પ્રમુખશ્રી</b> નું નામ ફક્ત <b>મુખ્ય એડમિન</b> શહેર મુજબ ઉમેરે છે.</li>
       <li>પ્રમુખનો Wadbook માં <b>પોતાનો વડ બનેલો</b> હોવો જોઈએ.</li>
-      <li>પ્રમુખ નામ ઉમેરે ત્યારે તે શહેર/ગામના બીજા વડના <b>સમાજના ૫ સભ્યો</b> "હા" કહીને ખાતરી (confirm) કરે.</li>
-      <li>ખાતરી થયા પછી જ પ્રમુખ તે શહેર/ગામની સમિતિમાં <b>ઉપપ્રમુખ, ખજાનચી, મંત્રી, કારોબારી સભ્યોના</b> નામ ઉમેરી શકે.</li>
+            <li>પ્રમુખ બન્યા પછી પ્રમુખ પોતાના શહેરની સમિતિમાં <b>ઉપપ્રમુખ, ખજાનચી, મંત્રી, કારોબારી સભ્યોના</b> નામ ઉમેરી શકે.</li>
       <li>દરેક હોદ્દા સાથે <b>મુદત</b> લખાય છે, જેમ કે <b>૨૦૨૬ થી ૨૦૨૯</b>.</li>
     </ul>
-    <div class="soon">⏳ નોંધ: ૫ સભ્યો દ્વારા ખાતરી (confirm) કરવાની સુવિધા ટૂંક સમયમાં આવશે. ત્યાં સુધી સમિતિની વિગત સાચી જ ભરવી.</div>
   </details>`;
 
   const G2A = s => String(s || "").replace(/[૦-૯]/g, c => String("૦૧૨૩૪૫૬૭૮૯".indexOf(c)));
@@ -129,6 +127,8 @@
   }
   function saveCache() { try { localStorage.setItem(CACHE, JSON.stringify(DB)); } catch (e) {} }
   const canEditCity = c => !!(c && (isSuper || (myRole && myRole.role === "cityPramukh" && myRole.city === c.name)));
+  const canPost = (c, post) => !!(c && (isSuper || (canEditCity(c) && post !== "પ્રમુખશ્રી")));
+  const canMember = (c, m) => !!(c && m && canPost(c, m.post));
   function needLogin() { alert("ઓનલાઈન લૉગિન નથી. Wadbook એપમાં Google લૉગિન કરી આ પેજ ફરી ખોલો."); }
   function denied() { alert("આ ફેરફાર ફક્ત મુખ્ય એડમિન અથવા આ શહેરના પ્રમુખ કરી શકે."); }
   function dbErr(e) { console.warn(e); alert("સેવ થયું નથી: " + ((e && e.code) || e)); }
@@ -212,13 +212,14 @@
         `<div class="city" onclick="WBC.open('${esc(c.id)}')"><b>${esc(c.name)}</b><span class="pill">👥 ${c.members.length} સભ્યો</span></div>`
       ).join("") + `</div>`;
     }
-    h += `<div class="note">નોંધ: આ સમિતિ ઓનલાઈન છે. દરેક શહેરના પ્રમુખ પોતાના શહેરની સમિતિ જ ફેરવી શકે છે.</div>`;
+    h += `<div class="note">નોંધ: આ સમિતિ ઓનલાઈન છે. પ્રમુખ ફક્ત મુખ્ય એડમિન ઉમેરે છે, અને પ્રમુખ પોતાના શહેરના બાકીના હોદ્દેદારો ઉમેરી શકે છે.</div>`;
     $("#app").innerHTML = h;
     const el = $("#q");
     if (el && q) { el.focus(); try { el.setSelectionRange(q.length, q.length); } catch (e) {} }
   }
 
-  function memberCard(m, can) {
+  function memberCard(m, can0) {
+    const can = can0 && (isSuper || m.post !== "પ્રમુખશ્રી");
     const initial = esc((m.name || "?").trim().charAt(0));
     const ph = m.photo ? `<img src="${m.photo}" alt="">` : initial;
     const lines = [];
@@ -277,10 +278,10 @@
   let formPid = "";
 
   function memberForm(m) {
-    m = m || { post: "કારોબારી સભ્યશ્રી", name: "", mobile: "", village: "", note: "", photo: "", from: "", to: "" };
+    m = m || { post: (isSuper ? "પ્રમુખશ્રી" : "કારોબારી સભ્યશ્રી"), name: "", mobile: "", village: "", note: "", photo: "", from: "", to: "" };
     formPhoto = m.photo || "";
     formPid = m.pid || "";
-    const opts = POSTS.map(p => `<option ${p === m.post ? "selected" : ""}>${p}</option>`).join("");
+    const opts = POSTS.filter(p => isSuper || p !== "પ્રમુખશ્રી").map(p => `<option ${p === m.post ? "selected" : ""}>${p}</option>`).join("");
     return `<h3>${m.id ? "સભ્યની વિગત ફેરવો" : "નવા સભ્ય ઉમેરો"}</h3>
       <div class="f" style="background:#fff8e6;border:1.5px solid #e0b15a;border-radius:12px;padding:10px">
         <label>🌳 Wadbook માંથી સભ્ય પસંદ કરો (વડ સાથે જોડો)</label>
@@ -403,12 +404,12 @@
     addMember() { const c = getCity(curCity); if (!canEditCity(c)) return denied(); openSheet(memberForm(null)); },
     editMember(id) {
       const c = getCity(curCity); const m = c && c.members.find(x => x.id === id);
-      if (m && canEditCity(c)) openSheet(memberForm(m)); else if (m) denied();
+      if (m && canMember(c, m)) openSheet(memberForm(m)); else if (m) denied();
     },
     delMember(id) {
       const c = getCity(curCity); if (!c) return;
-      if (!canEditCity(c)) return denied();
       const m = c.members.find(x => x.id === id); if (!m) return;
+      if (!canMember(c, m)) return denied();
       if (!confirm('"' + m.name + '" ને કાઢી નાખવા છે?')) return;
       db.collection("wadbook_committee_members").doc(id).delete().catch(dbErr);
     },
@@ -423,6 +424,8 @@
       const c = getCity(curCity); if (!c) return;
       if (!canEditCity(c)) return denied();
       if (!db || !user) return needLogin();
+      if (!canPost(c, $("#fPost").value)) { alert("પ્રમુખશ્રી ફક્ત મુખ્ય એડમિન ઉમેરી શકે."); return; }
+      if (id) { const o0 = c.members.find(x => x.id === id); if (o0 && !canMember(c, o0)) return denied(); }
       const name = ($("#fName").value || "").trim();
       if (!name) { alert("નામ લખો."); return; }
       const from = yr($("#fFrom").value), to = yr($("#fTo").value);
