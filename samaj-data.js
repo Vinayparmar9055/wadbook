@@ -230,9 +230,12 @@ function getWadbookRecords() {
           // સ્ત્રીની શાખ = પિયરની (પિતાની) શાખ, સાસરીની નહીં
           shakh: (function () {
             if (p.g === "F") {
+              // સ્ત્રી: પોતાની પિયરની શાખ (લગ્ન પહેલાંની) પહેલી, પછી પિતાની શાખ. સાસરીની (પતિની) શાખ નહીં.
+              if (p.ja) return p.ja;
               const dad = p.f && byId(p.f);
-              if (dad) return dad.ja || (D && D.ja) || "";   // વડની દીકરી: પિતાની શાખ
-              return p.ja || "";                              // વહુ: ફક્ત પોતાના પિયરની શાખ, ખાલી હોય તો ગણાય નહીં
+              if (dad && dad.ja) return dad.ja;
+              const married = !!(p.sp || ps.some(x => x.sp == p.id));
+              return married ? "" : ((D && D.ja) || "");
             }
             return p.ja || (D && D.ja) || "";
           })(),
