@@ -228,7 +228,14 @@ function getWadbookRecords() {
           name: fullName(p).trim(),
           sur: p.sur || "",
           // સ્ત્રીની શાખ = પિયરની (પિતાની) શાખ, સાસરીની નહીં
-          shakh: (p.g === "F" && p.f && byId(p.f) && (byId(p.f).ja || (D && D.ja))) ? (byId(p.f).ja || D.ja) : (p.ja || (D && D.ja) || ""),
+          shakh: (function () {
+            if (p.g === "F") {
+              const dad = p.f && byId(p.f);
+              if (dad) return dad.ja || (D && D.ja) || "";   // વડની દીકરી: પિતાની શાખ
+              return p.ja || "";                              // વહુ: ફક્ત પોતાના પિયરની શાખ, ખાલી હોય તો ગણાય નહીં
+            }
+            return p.ja || (D && D.ja) || "";
+          })(),
           village: p.gam || "",
           res: p.rah || "",
           photo: p.img || ""
