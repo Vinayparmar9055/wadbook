@@ -21,14 +21,17 @@
       try { localStorage.setItem("wadbook-stats-pushed", code + "|" + hash); } catch (e) {}
     } catch (e) {}
   }
-  async function pull() {
-    try {
-      var r = await db.collection("wadbook_place_stats").get(), all = {};
+  var unsub = null;
+  function listen() {
+    if (unsub) return;
+    unsub = db.collection("wadbook_place_stats").onSnapshot(function (r) {
+      var all = {};
       r.forEach(function (d) { var o = d.data(); all[d.id] = { village: o.village || [], shakh: o.shakh || [] }; });
       wbSetStats(all);
       if (typeof window.wbStatsUpdated === "function") window.wbStatsUpdated();
-    } catch (e) {}
+    }, function () {});
   }
+  function pull() { listen(); }
   window.wbStatsPush = pushMine;
   if (typeof window.cloudAutoSave === "function") {
     var orig = window.cloudAutoSave, t = null;
@@ -41,5 +44,10 @@
   auth.onAuthStateChanged(function (u) {
     user = u;
     if (u) { pushMine().then(pull); }
+    else if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
   });
+  // નવું નામ ઉમેરાય/ફેરફાર થાય તો થોડી વારમાં સંખ્યા આપોઆપ અપડેટ (ફેરફાર ન હોય તો કંઈ લખાતું નથી)
+  setInterval(function () { if (!document.hidden) pushMine(); }, 20000);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) pushMine(); });
+  window.addEventListener("pagehide", function () { pushMine(); });
 })();
