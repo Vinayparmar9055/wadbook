@@ -183,8 +183,9 @@ function samajPlaceRoles(type, m, listName) {
     if (variants.includes(getMemberValue("shakh", m))) roles.push("શાખ");
     return roles;
   }
-  if (variants.includes(cleanSamajName(m.village || m.gam || m.nativePlace || m.city || ""))) roles.push("વતન");
-  if (variants.includes(cleanSamajName(m.res || ""))) roles.push("હાલ રહેઠાણ");
+  // ગામ / શહેર: સભ્ય હાલ જ્યાં રહે છે ત્યાં ગણાય (હાલ રહેઠાણ ખાલી હોય તો જ વતન)
+  const live = cleanSamajName(m.res || "") || cleanSamajName(m.village || m.gam || m.nativePlace || m.city || "");
+  if (live && variants.includes(live)) roles.push("હાલ રહેઠાણ");
   return roles;
 }
 
@@ -195,7 +196,15 @@ function samajPlaceRoles(type, m, listName) {
 function getWadbookRecords() {
   const out = [];
   try {
-    const raw = localStorage.getItem("wadbook-v1");
+    let raw = localStorage.getItem("wadbook-v1");
+    // વડ-સભ્ય મોડ: એડમિનનો વડ "wadbook-vad-data" માં હોય છે (app.js ની જેમ)
+    try {
+      if (localStorage.getItem("wadbook-vad-mode")) {
+        const vd = localStorage.getItem("wadbook-vad-data");
+        const vo = vd && JSON.parse(vd);
+        if (vo && Array.isArray(vo.ps) && vo.ps.length) raw = vd;
+      }
+    } catch (e) {}
     if (raw) {
       const D = JSON.parse(raw);
       const ps = (D && Array.isArray(D.ps)) ? D.ps : [];
@@ -218,7 +227,8 @@ function getWadbookRecords() {
           familyId: p.f || "",
           name: fullName(p).trim(),
           sur: p.sur || "",
-          shakh: p.ja || (D && D.ja) || "",
+          // સ્ત્રીની શાખ = પિયરની (પિતાની) શાખ, સાસરીની નહીં
+          shakh: (p.g === "F" && p.f && byId(p.f) && (byId(p.f).ja || (D && D.ja))) ? (byId(p.f).ja || D.ja) : (p.ja || (D && D.ja) || ""),
           village: p.gam || "",
           res: p.rah || "",
           photo: p.img || ""
@@ -372,4 +382,40 @@ function searchMembersByName(query) {
     const hay = ((m.name || "") + " " + (m.sur || "")).toLowerCase();
     return words.every(w => hay.includes(w));
   });
+}
+
+
+/* ===== બધા વડની સહિયારી સંખ્યા (ફક્ત ગામ/શાખનું નામ + સંખ્યા, કોઈ અંગત વિગત નહીં) ===== */
+const STATS_KEY = "wadbook-place-stats";
+function wbLocalCounts() {
+  const members = getWadbookRecords();
+  const out = { village: {}, shakh: {} };
+  members.forEach(m => {
+    const v = fixSamajName(m.res || m.village || "");
+    const sh = fixSamajName(m.shakh || "");
+    if (v) out.village[v] = (out.village[v] || 0) + 1;
+    if (sh) out.shakh[sh] = (out.shakh[sh] || 0) + 1;
+  });
+  return out;
+}
+function wbOwnVadCode() {
+  try { return localStorage.getItem("wadbook-vad-mode") || localStorage.getItem("wadbook-vad-code") || ""; } catch (e) { return ""; }
+}
+function wbSetStats(o) { try { localStorage.setItem(STATS_KEY, JSON.stringify(o || {})); } catch (e) {} }
+function wbGetStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY) || "{}") || {}; } catch (e) { return {}; } }
+/**
+ * કુલ સંખ્યા = આ ફોનના વડની (લાઇવ) + બીજા બધા વડની (Firebase માંથી)
+ */
+function samajCount(type, name, members) {
+  const own = members.filter(m => samajMatch(type, m, name)).length;
+  const st = wbGetStats(), mine = wbOwnVadCode();
+  const variants = samajNameVariants(name);
+  let others = 0;
+  Object.keys(st).forEach(code => {
+    if (code === mine) return;
+    ((st[code] && st[code][type]) || []).forEach(r => {
+      if (variants.includes(cleanSamajName(r.n))) others += Number(r.c) || 0;
+    });
+  });
+  return own + others;
 }

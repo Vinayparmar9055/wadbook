@@ -247,9 +247,15 @@
 
   <div class="container" id="mainContainer"></div>
 
-  <script src="samaj-data.js?v=2"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="samaj-data.js?v=3"></script>
   <script src="gujarati-typing.js"></script>
+  <script src="place-stats.js?v=1"></script>
   <script>
+    window.wbStatsUpdated = function () { try { render(); } catch (e) {} };
     let currentTab = "village";
     let selectedFilter = null;
 
@@ -406,10 +412,10 @@
         let html = `
           <div class="detail-header">
             <div>
-              <div style="font-size:12px;color:var(--muted);">${selectedFilter.type === "village" ? "ગામ / શહેર (વતન + હાલ રહેઠાણ)" : "પેટા જાતિ (શાખ)"}</div>
+              <div style="font-size:12px;color:var(--muted);">${selectedFilter.type === "village" ? "ગામ / શહેર (હાલ જ્યાં રહે છે)" : "પેટા જાતિ (શાખ)"}</div>
               <div style="font-size:18px;font-weight:700;color:var(--primary-dark);">${selectedFilter.name}</div>
             </div>
-            <div class="item-badge">${matchedMembers.length} સભ્યો</div>
+            <div class="item-badge">${samajCount(selectedFilter.type, selectedFilter.name, members)} સભ્યો</div>
           </div>
         `;
 
@@ -422,6 +428,9 @@
           `;
         } else {
           matchedMembers.forEach(m => { html += memberCardHtml(m, selectedFilter); });
+          if (samajCount(selectedFilter.type, selectedFilter.name, members) > matchedMembers.length) {
+            html += `<div class="empty-box" style="margin-top:10px;"><p style="font-size:13px;">બીજા વડના સભ્યોની ફક્ત સંખ્યા ગણાય છે. યાદીમાં તમારા વડના સભ્યો દેખાય છે.</p></div>`;
+          }
         }
         container.innerHTML = html;
         return;
@@ -454,7 +463,7 @@
       gridHtml += `<div class="grid">`;
       const rows = sortRows(filtered.map(name => ({
         name,
-        count: members.filter(m => samajMatch(currentTab, m, name)).length
+        count: samajCount(currentTab, name, members)
       })));
       rows.forEach(({ name, count }) => {
 
