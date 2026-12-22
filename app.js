@@ -1622,7 +1622,7 @@ function menu(o){const d=$("#dr");if(!o){d.hidden=true;return}
  const it=[
   ["⚙️","સેટિંગ્સ","પ્રોફાઇલ, પ્રાઇવસી, એપ માહિતી","menu(0);showSettings()",""],
   ["🛡️","એડમિન પેનલ","નવા સભ્યોની મંજૂરી","menu(0);window.vadAdminPanel?vadAdminPanel():soon()","ad"],
-  ["🏡","ગામ અને શાખ મુજબ શોધો","બનાસકાંઠાના ગામોની યાદી","location.href='directory.html'",""],
+  ["🏡","ગામ અને શાખ મુજબ શોધો","બનાસકાંઠાના ગામોની યાદી","location.href='directory.html?v=7'",""],
   ["🏛️","સમિતિ / કારોબારી","શહેર મુજબ પ્રમુખ, મંત્રી, સભ્યો","location.href='committee.html'",""],
   ["💍","સગાઈ વિભાગ (અપરિણીત યુવાનો)","લીલા સર્કલ 🟢 ધરાવતા સભ્યો","menu(0);showSagai()","hl"],
   ["🕊️","અવસાન નોંધ અને શ્રદ્ધાંજલિ","તાત્કાલિક પત્રિકા બનાવો અને શેર કરો","location.href='shradhanjali.html'","hl"],

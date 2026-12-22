@@ -203,6 +203,9 @@ function getWadbookRecords() {
         const vd = localStorage.getItem("wadbook-vad-data");
         const vo = vd && JSON.parse(vd);
         if (vo && Array.isArray(vo.ps) && vo.ps.length) raw = vd;
+        // directory ખુલે ત્યારે Firebase માંથી તાજો વડ-ડેટા (place-stats.js મૂકે છે)
+        const dd = JSON.parse(localStorage.getItem("wadbook-dir-data") || "null");
+        if (dd && dd.code === localStorage.getItem("wadbook-vad-mode") && Array.isArray(dd.ps) && dd.ps.length) raw = JSON.stringify(dd);
       }
     } catch (e) {}
     if (raw) {

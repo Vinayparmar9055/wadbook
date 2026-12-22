@@ -32,6 +32,20 @@
     }, function () {});
   }
   function pull() { listen(); }
+  // વડ-સભ્ય માટે: ગામ/શાખ ડિરેક્ટરી ખુલે ત્યારે એડમિને કરેલા ફેરફાર/ડિલીટ તાજા લાવે
+  async function refreshMemberPeople() {
+    var code = ""; try { code = localStorage.getItem("wadbook-vad-mode") || ""; } catch (e) {}
+    if (!user || !code) return;
+    try {
+      var r = await db.collection("vads").doc(code).collection("people").get();
+      var ps = []; r.forEach(function (d) { ps.push(d.data()); });
+      if (!ps.length) return;
+      var ja = ""; try { ja = (JSON.parse(localStorage.getItem("wadbook-vad-data") || "{}") || {}).ja || ""; } catch (e) {}
+      localStorage.setItem("wadbook-dir-data", JSON.stringify({ code: code, ps: ps, ja: ja }));
+      if (typeof window.wbStatsUpdated === "function") window.wbStatsUpdated();
+      pushMine();
+    } catch (e) {}
+  }
   window.wbStatsPush = pushMine;
   if (typeof window.cloudAutoSave === "function") {
     var orig = window.cloudAutoSave, t = null;
@@ -43,7 +57,7 @@
   }
   auth.onAuthStateChanged(function (u) {
     user = u;
-    if (u) { pushMine().then(pull); }
+    if (u) { refreshMemberPeople().then(function(){ return pushMine(); }).then(pull); }
     else if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
   });
   // નવું નામ ઉમેરાય/ફેરફાર થાય તો થોડી વારમાં સંખ્યા આપોઆપ અપડેટ (ફેરફાર ન હોય તો કંઈ લખાતું નથી)
