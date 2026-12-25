@@ -718,8 +718,11 @@ function edit(id){
  const p=get(id);
  if(!canManage(p)){alert("તમે આ પ્રોફાઇલ એડિટ ન કરી શકો");return;}
  openProfileForm("✏️ વિગત ફેરવો",p,id==D.me,o=>{
+  const oldVc=[p.vc,p.vcS];
   Object.assign(p,o);
   if(id==D.me){
+   const nv=[o.vc,o.vcS].find(c=>c&&!oldVc.includes(c));
+   if(nv&&window.vadCodeTyped)setTimeout(()=>window.vadCodeTyped(nv),300);
    if(o.ja)D.ja=o.ja;
    if(o.cover)D.wadCover=o.cover;
   }

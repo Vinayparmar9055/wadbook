@@ -459,13 +459,35 @@
     };
   }
 
-  window.vadJoin = async function () {
+  // પોતાનો વડ છોડીને બીજા વડમાં જોડાવું (ફક્ત વડમાં બીજો કોઈ સભ્ય ન હોય તો)
+  window.vadSwitch = async function () {
+    if (!user || !myVad) return;
+    try {
+      var m = await db.collection("vads").doc(myVad.code).collection("members").get();
+      var others = 0; m.forEach(function (d) { if (d.id !== user.uid) others++; });
+      if (others) { alert("તમારા વડ (" + myVad.code + ") માં બીજા સભ્યો જોડાયેલા છે, એટલે તેને છોડી શકાય નહીં."); return; }
+    } catch (e) { alert("તપાસ થઈ શકી નહીં: " + ((e && e.code) || e)); return; }
+    if (!confirm("બીજા વડમાં જોડાવાથી તમારો પોતાનો વડ-કોડ " + myVad.code + " બંધ થશે.\n\nએડમિન મંજૂર કરે પછી તમને તે વડનું ઝાડ દેખાશે. આગળ વધવું છે?")) return;
+    await window.vadJoin("", true);
+  };
+
+  // પ્રોફાઇલમાં બીજો કોડ લખ્યો હોય તો
+  window.vadCodeTyped = function (code) {
+    if (!user || !vadLoaded || !/^[A-Z]{2,4}[0-9]{5}$/.test(code)) return;
+    if (code === window.wbMyVadCode()) return;
+    if (myVad) { alert("કોડ સેવ થયો, પણ વિનંતી ગઈ નથી.\n\nબીજા વડમાં જોડાવા Settings > વડ-કોડ જુઓ."); return; }
+    if (myReq && myReq.status !== "rejected") { alert("કોડ સેવ થયો, પણ નવી વિનંતી ગઈ નથી. તમે પહેલેથી " + myReq.code + " માં જોડાયેલા છો અથવા વિનંતી બાકી છે."); return; }
+    window.vadJoin(code);
+  };
+
+  window.vadJoin = async function (preCode, switching) {
     if (!user) { toast("પહેલા લોગિન કરો"); return; }
-    if (myVad) { alert("તમે પોતે આ વડના એડમિન છો: " + myVad.code); return; }
-    var code = prompt("તમારા વડનો કોડ લખો (દા.ત. TDV91483)", "");
+    if (myVad && !switching) { alert("તમે પોતે આ વડના એડમિન છો: " + myVad.code); return; }
+    var code = preCode || prompt("તમારા વડનો કોડ લખો (દા.ત. TDV91483)", "");
     if (code === null) return;
     code = code.trim().toUpperCase();
     if (!/^[A-Z]{2,4}[0-9]{5}$/.test(code)) { alert("કોડ બરાબર નથી. દા.ત. TDV91483"); return; }
+    if (myVad && code === myVad.code) { alert("આ તો તમારા પોતાના વડનો કોડ છે."); return; }
     toast("⏳ કોડ તપાસી રહ્યા છીએ...");
     var v;
     try { v = await db.collection("vads").doc(code).get(); }
@@ -480,6 +502,14 @@
       try { await rref.delete(); } catch (e0) {}
       await rref.set(req);
       await db.collection("users").doc(user.uid).collection("meta").doc("vadReq").set({ code: code });
+      if (switching && myVad) {
+        var mref = db.collection("users").doc(user.uid).collection("meta");
+        await mref.doc("vadOld").set(myVad);
+        await mref.doc("vad").delete();
+        myVad = null;
+        lset("wadbook-vad-code", "");
+      }
+      try { localStorage.removeItem("wadbook-vad-optout"); } catch (e1) {}
       myReq = req;
       refreshSettings();
       alert("✓ વિનંતી એડમિનને મોકલાઈ ગઈ છે. એડમિન મંજૂર કરે ત્યાં સુધી રાહ જુઓ.");
@@ -928,6 +958,7 @@
         '<div class="st-row"><span>' + esc(myVad.name || "") + '</span></div>' +
         '<div class="st-row" onclick="vadShare()"><span>📤 કોડ બીજાને મોકલો</span><em>›</em></div>' +
         '<div class="st-row" onclick="vadAdminPanel()"><span>🛡️ એડમિન પેનલ (નવી વિનંતી)</span><em>' + pendingCount + '</em></div>';
+      h += '<div class="st-row" onclick="vadSwitch()"><span>🔑 બીજા વડમાં જોડાઓ</span><em>›</em></div>';
     } else if (myReq && myReq.status === "pending") {
       h += '<div class="st-row"><span>⏳ મંજૂરી બાકી</span><b>' + esc(myReq.code) + '</b></div>' +
         '<div class="st-row" onclick="vadCancelReq()"><span>✕ વિનંતી રદ કરો</span><em>›</em></div>';
